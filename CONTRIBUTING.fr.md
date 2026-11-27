@@ -20,14 +20,22 @@ Ce projet est auto-hébergé — il n'y a pas de service central géré par quel
 
 ## Déployer sur SSPCloud / Onyxia (catalogue)
 
-Sur une plateforme Onyxia (comme SSPCloud), un chart Helm prêt à l'emploi lance le relais en un clic — sans ligne de commande — et vous donne un endroit où retrouver vos identifiants à tout moment.
+Sur une plateforme Onyxia (comme SSPCloud), un chart Helm prêt à l'emploi installe le relais et vous donne un endroit où retrouver vos identifiants à tout moment (*Mes services*).
 
-1. Dans Onyxia, ajoutez ce dépôt comme source de catalogue (*Mon compte*, ou demandez aux administrateurs de la plateforme) :
-   ```
-   https://raw.githubusercontent.com/nic01asFr/MCP-Phone-Use/main/helm-repo
-   ```
-2. *Catalogue* → **mcp-phone-use** → *Lancer*. Les valeurs par défaut conviennent.
-3. Dans *Mes services*, cliquez sur **Ouvrir** : la fenêtre affiche l'adresse du connecteur (`https://…/mcp`), votre identifiant, et le mot de passe avec un bouton de copie.
+**Depuis un terminal de pod (valable pour tout utilisateur).** Lancez un service Jupyter ou VS Code avec **`kubernetes.role: edit`** (onglet *Kubernetes* du formulaire de lancement — le rôle *view* ne peut rien créer), puis exécutez dans son terminal :
+
+```
+curl -fsSL https://raw.githubusercontent.com/nic01asFr/MCP-Phone-Use/main/install.sh | bash
+```
+
+Le script vérifie vos droits, calcule l'adresse (`user-<vous>-phone-use.<domaine>`), génère le mot de passe, installe le chart, enregistre le service dans *Mes services* et teste `/healthz`. Les variables facultatives (`RELEASE`, `NAMESPACE`, `DOMAIN`, `HOST`, `LANGUAGE`, `CHART_VERSION`, `SHOW_NOTES=false`, `DRY_RUN=true`) sont documentées en tête du script. Le relancer met le relais à jour en conservant le même mot de passe.
+
+**Depuis le catalogue Onyxia.** Si les administrateurs de votre plateforme ont déclaré ce dépôt comme source de catalogue (un utilisateur ne peut pas en ajouter lui-même), lancez **mcp-phone-use** depuis *Catalogue* ; les valeurs par défaut conviennent :
+```
+https://raw.githubusercontent.com/nic01asFr/MCP-Phone-Use/main/helm-repo
+```
+
+Dans les deux cas, dans *Mes services*, cliquez sur **Ouvrir** : la fenêtre affiche l'adresse du connecteur (`https://…/mcp`), votre identifiant, et le mot de passe avec un bouton de copie.
 
 Le mot de passe est tiré au sort au déploiement et conservé dans un Secret Kubernetes : il est toujours là après une mise à jour. Si la fenêtre ne l'affiche pas, lisez-le avec `kubectl get secret <release>-mcp-phone-use -o jsonpath='{.data.DEVICE_AGENT_PASSWORD}' | base64 -d`.
 

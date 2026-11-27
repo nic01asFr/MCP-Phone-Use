@@ -20,14 +20,22 @@ This project is self-hosted — there is no central service managed by someone e
 
 ## Deploy on SSPCloud / Onyxia (catalog)
 
-On an Onyxia platform (such as SSPCloud), a ready-made Helm chart launches the relay in one click — no command line — and gives you a place to find your credentials again at any time.
+On an Onyxia platform (such as SSPCloud), a ready-made Helm chart installs the relay and gives you a place to find your credentials again at any time (*My services*).
 
-1. In Onyxia, add this repository as a catalog source (*My account*, or ask your platform administrators):
-   ```
-   https://raw.githubusercontent.com/nic01asFr/MCP-Phone-Use/main/helm-repo
-   ```
-2. *Catalog* → **mcp-phone-use** → *Launch*. The defaults are fine.
-3. In *My services*, click **Open**: the window shows the connector address (`https://…/mcp`), your username, and the password with a copy button.
+**From a pod terminal (works for any user).** Launch a Jupyter or VS Code service with **`kubernetes.role: edit`** (*Kubernetes* tab of the launch form — the *view* role cannot create anything), then run in its terminal:
+
+```
+curl -fsSL https://raw.githubusercontent.com/nic01asFr/MCP-Phone-Use/main/install.sh | bash
+```
+
+The script checks your rights, computes the address (`user-<you>-phone-use.<domain>`), generates the password, installs the chart, registers the service in *My services* and tests `/healthz`. Optional variables (`RELEASE`, `NAMESPACE`, `DOMAIN`, `HOST`, `LANGUAGE`, `CHART_VERSION`, `SHOW_NOTES=false`, `DRY_RUN=true`) are documented at the top of the script. Re-running it upgrades the relay and keeps the same password.
+
+**From the Onyxia catalog.** If your platform administrators declared this repository as a catalog source (users cannot add one themselves), launch **mcp-phone-use** from *Catalog*; the defaults are fine:
+```
+https://raw.githubusercontent.com/nic01asFr/MCP-Phone-Use/main/helm-repo
+```
+
+In either case, in *My services*, click **Open**: the window shows the connector address (`https://…/mcp`), your username, and the password with a copy button.
 
 The password is generated at deployment and kept in a Kubernetes Secret, so it is still there after an upgrade. If the window does not show it, read it with `kubectl get secret <release>-mcp-phone-use -o jsonpath='{.data.DEVICE_AGENT_PASSWORD}' | base64 -d`.
 
