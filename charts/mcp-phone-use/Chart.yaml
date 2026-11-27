@@ -6,7 +6,7 @@ description: >-
   actions, capture. Connecteur OAuth 2.1/PKCE. Image ghcr.io/nic01asfr/mcp-phone-use.
 type: application
 # Version du chart (incrémentée à chaque changement de packaging).
-version: 0.1.0
+version: 0.1.1
 # Version applicative embarquée dans l'image GHCR.
 appVersion: "0.2.0"
 icon: https://raw.githubusercontent.com/nic01asFr/MCP-Phone-Use/main/relais/static_icon.svg

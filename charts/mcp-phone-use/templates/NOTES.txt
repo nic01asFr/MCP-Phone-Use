@@ -13,8 +13,15 @@ Secrets du namespace lit aussi le mot de passe qu'elles affichent.
 {{- $fr := eq (.Values.userPreferences.language | default "fr") "fr" -}}
 {{- $base := printf "https://%s" .Values.app.host -}}
 {{- $user := include "mcp-phone-use.username" . -}}
-{{- $pwd := .Values.auth.password -}}
 {{- $secret := include "mcp-phone-use.fullname" . -}}
+{{- /* Mot de passe affiché : valeur explicite, sinon celle du Secret existant (mise à jour). Jamais de tirage ici : il différerait du Secret. */ -}}
+{{- $pwd := .Values.auth.password -}}
+{{- if not $pwd -}}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace $secret -}}
+{{- if and $existing $existing.data (hasKey $existing.data "DEVICE_AGENT_PASSWORD") -}}
+{{- $pwd = index $existing.data "DEVICE_AGENT_PASSWORD" | b64dec -}}
+{{- end -}}
+{{- end -}}
 {{- if $fr }}
 ### MCP Phone Use est lancé
 
@@ -48,6 +55,23 @@ Le mot de passe a été tiré au sort au déploiement. Pour le lire :
 kubectl get secret {{ $secret }} -n {{ .Release.Namespace }} -o jsonpath='{.data.DEVICE_AGENT_PASSWORD}' | base64 -d ; echo
 ```
 {{- end }}
+
+Configuration `.mcp.json` (Claude Code, Cursor, tout client MCP en HTTP) :
+
+```json
+{
+  "mcpServers": {
+    "phone-use": {
+      "type": "http",
+      "url": "{{ $base }}/mcp"
+    }
+  }
+}
+```
+
+Claude Code en une ligne : `claude mcp add --transport http phone-use {{ $base }}/mcp`, puis `/mcp` → *Authenticate* : la page de connexion s'ouvre, saisissez l'identifiant et le mot de passe ci-dessus.
+
+Il n'y a ni clé d'API ni jeton statique : après votre connexion, le client reçoit lui-même son jeton d'accès (OAuth 2.1 + PKCE, enregistrement automatique du client). Les jetons sont gardés **en mémoire** par le serveur : après un redémarrage, reconnectez-vous.
 
 ### 2. Installer l'app sur le téléphone
 
@@ -94,6 +118,23 @@ The password was generated at deployment. To read it:
 kubectl get secret {{ $secret }} -n {{ .Release.Namespace }} -o jsonpath='{.data.DEVICE_AGENT_PASSWORD}' | base64 -d ; echo
 ```
 {{- end }}
+
+`.mcp.json` configuration (Claude Code, Cursor, any HTTP MCP client):
+
+```json
+{
+  "mcpServers": {
+    "phone-use": {
+      "type": "http",
+      "url": "{{ $base }}/mcp"
+    }
+  }
+}
+```
+
+Claude Code in one line: `claude mcp add --transport http phone-use {{ $base }}/mcp`, then `/mcp` → *Authenticate*: the login page opens, enter the username and password above.
+
+There is no API key or static token: after you sign in, the client obtains its own access token (OAuth 2.1 + PKCE, automatic client registration). The server keeps tokens **in memory**: after a restart, sign in again.
 
 ### 2. Install the app on the phone
 
