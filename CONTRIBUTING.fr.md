@@ -18,6 +18,21 @@ Ce projet est auto-hébergé — il n'y a pas de service central géré par quel
 5. Vous connectez votre assistant IA (Claude ou autre) à cette même URL comme connecteur MCP, et générez un code d'appairage à usage unique
 6. Vous saisissez ce code dans l'app — la connexion est établie, avec authentification cryptographique à chaque reconnexion future
 
+## Déployer sur SSPCloud / Onyxia (catalogue)
+
+Sur une plateforme Onyxia (comme SSPCloud), un chart Helm prêt à l'emploi lance le relais en un clic — sans ligne de commande — et vous donne un endroit où retrouver vos identifiants à tout moment.
+
+1. Dans Onyxia, ajoutez ce dépôt comme source de catalogue (*Mon compte*, ou demandez aux administrateurs de la plateforme) :
+   ```
+   https://raw.githubusercontent.com/nic01asFr/MCP-Phone-Use/main/helm-repo
+   ```
+2. *Catalogue* → **mcp-phone-use** → *Lancer*. Les valeurs par défaut conviennent.
+3. Dans *Mes services*, cliquez sur **Ouvrir** : la fenêtre affiche l'adresse du connecteur (`https://…/mcp`), votre identifiant, et le mot de passe avec un bouton de copie.
+
+Le mot de passe est tiré au sort au déploiement et conservé dans un Secret Kubernetes : il est toujours là après une mise à jour. Si la fenêtre ne l'affiche pas, lisez-le avec `kubectl get secret <release>-mcp-phone-use -o jsonpath='{.data.DEVICE_AGENT_PASSWORD}' | base64 -d`.
+
+Le relais garde son état (téléphones appairés, sessions) en mémoire : un redémarrage l'efface, il faut alors rappairer le téléphone.
+
 ## Déployer le relais
 
 Avec Docker (recommandé) :

@@ -1,0 +1,23 @@
+apiVersion: v2
+name: mcp-phone-use
+description: >-
+  MCP Phone Use — serveur MCP auto-hébergé qui donne à un assistant IA (Claude ou
+  tout client MCP) un accès sécurisé à un téléphone Android : lecture de l'écran,
+  actions, capture. Connecteur OAuth 2.1/PKCE. Image ghcr.io/nic01asfr/mcp-phone-use.
+type: application
+# Version du chart (incrémentée à chaque changement de packaging).
+version: 0.1.0
+# Version applicative embarquée dans l'image GHCR.
+appVersion: "0.2.0"
+icon: https://raw.githubusercontent.com/nic01asFr/MCP-Phone-Use/main/relais/static_icon.svg
+keywords:
+  - mcp
+  - android
+  - sspcloud
+  - onyxia
+  - self-hosted
+home: https://github.com/nic01asFr/MCP-Phone-Use
+sources:
+  - https://github.com/nic01asFr/MCP-Phone-Use
+maintainers:
+  - name: nic01asFr

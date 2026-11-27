@@ -291,7 +291,12 @@ async def download_file(request: Request) -> Response:
     # anti path-traversal : nom de fichier simple uniquement
     if "/" in filename or ".." in filename:
         return PlainTextResponse("invalide", status_code=400)
-    download_dir = "/home/onyxia/work/download"
+    # Route de commodite pour servir des APK depuis le relais : desactivee par defaut
+    # (les APK officielles viennent des Releases GitHub). Activee seulement si
+    # DEVICE_AGENT_DOWNLOAD_DIR est defini.
+    download_dir = os.environ.get("DEVICE_AGENT_DOWNLOAD_DIR", "")
+    if not download_dir:
+        return PlainTextResponse("introuvable", status_code=404)
     path = os.path.join(download_dir, filename)
     if not os.path.isfile(path):
         return PlainTextResponse("introuvable", status_code=404)

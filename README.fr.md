@@ -57,7 +57,7 @@ Détail complet du modèle de sécurité, des tests effectués et des limites co
 
 ### 1. Déployer le relais
 
-Le relais (`relais/`) doit tourner en continu, joignable depuis internet en HTTPS — le téléphone s'y connecte en sortant, Claude l'appelle comme un serveur MCP classique. Un [`Dockerfile`](Dockerfile) est fourni pour un déploiement générique sur n'importe quel hébergement (VPS, pod cloud...). Voir [`CONTRIBUTING.md`](CONTRIBUTING.fr.md) pour les commandes complètes, ou [`relais/README.md`](relais/README.fr.md) pour le détail sans Docker.
+Le relais (`relais/`) doit tourner en continu, joignable depuis internet en HTTPS — le téléphone s'y connecte en sortant, Claude l'appelle comme un serveur MCP classique. Un [`Dockerfile`](Dockerfile) est fourni pour un déploiement générique sur n'importe quel hébergement (VPS, pod cloud...). Voir [`CONTRIBUTING.md`](CONTRIBUTING.fr.md) pour les commandes complètes, ou [`relais/README.md`](relais/README.fr.md) pour le détail sans Docker. Sur SSPCloud/Onyxia, un chart Helm prêt à l'emploi le lance en un clic et garde vos identifiants dans *Mes services* — voir [`CONTRIBUTING.md`](CONTRIBUTING.fr.md).
 
 ### 2. Installer l'app Android
 

@@ -1,0 +1,179 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "image": {
+      "type": "object",
+      "title": "Image",
+      "description": "Conteneur publié sur GitHub Container Registry.",
+      "properties": {
+        "repository": {
+          "type": "string",
+          "title": "Registre",
+          "default": "ghcr.io/nic01asfr/mcp-phone-use",
+          "x-onyxia": {
+            "hidden": true
+          }
+        },
+        "tag": {
+          "type": "string",
+          "title": "Version de l'image",
+          "default": "latest",
+          "x-onyxia": {
+            "hidden": true
+          }
+        },
+        "pullPolicy": {
+          "type": "string",
+          "default": "Always",
+          "enum": [
+            "Always",
+            "IfNotPresent"
+          ],
+          "x-onyxia": {
+            "hidden": true
+          }
+        }
+      }
+    },
+    "app": {
+      "type": "object",
+      "title": "Relais MCP",
+      "description": "Paramètres du relais MCP Phone Use.",
+      "properties": {
+        "host": {
+          "type": "string",
+          "default": "",
+          "x-onyxia": {
+            "hidden": true,
+            "overwriteDefaultWith": "user-{{user.idep}}-phone-use.{{k8s.domain}}"
+          },
+          "title": "Domaine public",
+          "description": "Hostname public du relais (TLS auto). Renseigné par Onyxia."
+        }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "title": "Ingress",
+      "x-onyxia": {
+        "hidden": true
+      },
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "x-onyxia": {
+            "hidden": true,
+            "overwriteDefaultWith": "k8s.ingress"
+          }
+        },
+        "className": {
+          "type": "string",
+          "default": "onyxia",
+          "x-onyxia": {
+            "hidden": true,
+            "overwriteDefaultWith": "{{k8s.ingressClassName}}"
+          }
+        }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "title": "Connexion au relais",
+      "x-onyxia": {
+        "hidden": true
+      },
+      "properties": {
+        "username": {
+          "type": "string",
+          "title": "Identifiant",
+          "description": "Renseigné par Onyxia (votre identifiant).",
+          "default": "",
+          "x-onyxia": {
+            "hidden": true,
+            "overwriteDefaultWith": "{{user.idep}}"
+          }
+        },
+        "password": {
+          "type": "string",
+          "title": "Mot de passe",
+          "description": "Rempli par Onyxia. Affiché dans les notes du service.",
+          "default": "",
+          "x-onyxia": {
+            "hidden": true,
+            "overwriteDefaultWith": "{{service.oneTimePassword}}"
+          }
+        }
+      }
+    },
+    "userPreferences": {
+      "type": "object",
+      "x-onyxia": {
+        "hidden": true
+      },
+      "properties": {
+        "language": {
+          "type": "string",
+          "description": "Notes en français pour 'fr', en anglais sinon.",
+          "default": "fr",
+          "x-onyxia": {
+            "hidden": true,
+            "overwriteDefaultWith": "{{user.lang}}"
+          }
+        }
+      }
+    },
+    "global": {
+      "type": "object",
+      "x-onyxia": {
+        "hidden": true
+      },
+      "properties": {
+        "suspend": {
+          "type": "boolean",
+          "default": false,
+          "x-onyxia": {
+            "hidden": true
+          }
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "title": "Ressources",
+      "properties": {
+        "requests": {
+          "type": "object",
+          "properties": {
+            "cpu": {
+              "type": "string",
+              "title": "CPU",
+              "default": "50m"
+            },
+            "memory": {
+              "type": "string",
+              "title": "RAM",
+              "default": "128Mi"
+            }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "cpu": {
+              "type": "string",
+              "title": "CPU max",
+              "default": "500m"
+            },
+            "memory": {
+              "type": "string",
+              "title": "RAM max",
+              "default": "512Mi"
+            }
+          }
+        }
+      }
+    }
+  }
+}

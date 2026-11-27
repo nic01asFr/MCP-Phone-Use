@@ -1,0 +1,110 @@
+{{/*
+Onyxia affiche ce fichier en markdown dans la fenêtre du service. Règles reprises
+des charts sspcloud-mcp et atelier :
+  - le bouton « Ouvrir » suit la première URL d'ingress citée. Le texte du lien ne
+    doit pas être l'URL elle-même (Onyxia prend l'URL et tout ce qui suit jusqu'à
+    une espace ou « ) ») ;
+  - le bouton « Copier le mot de passe » cherche « password: <valeur> », sans mise
+    en forme autour ;
+  - langue : userPreferences.language (Onyxia y met la langue de l'interface).
+Ces notes sont conservées par Helm dans le Secret de la release : quiconque lit les
+Secrets du namespace lit aussi le mot de passe qu'elles affichent.
+*/}}
+{{- $fr := eq (.Values.userPreferences.language | default "fr") "fr" -}}
+{{- $base := printf "https://%s" .Values.app.host -}}
+{{- $user := include "mcp-phone-use.username" . -}}
+{{- $pwd := .Values.auth.password -}}
+{{- $secret := include "mcp-phone-use.fullname" . -}}
+{{- if $fr }}
+### MCP Phone Use est lancé
+
+- Santé du service : [ouvrir]({{ $base }}/healthz)
+
+Le serveur est un Deployment Kubernetes : redémarrage automatique, jamais
+auto-suspendu. Attention, il garde son état (téléphones appairés, sessions) **en
+mémoire** : un redémarrage l'efface, il faut alors rappairer le téléphone.
+
+### 1. Brancher votre assistant (connecteur MCP)
+
+Adresse du connecteur (Claude : Paramètres → Connecteurs → Ajouter un connecteur
+personnalisé ; autre client MCP : la même adresse) :
+
+```
+{{ $base }}/mcp
+```
+
+Au premier branchement, une page de connexion s'ouvre.
+
+Identifiant : `{{ $user }}`
+
+{{- if $pwd }}
+
+Mot de passe / password: {{ $pwd }}
+{{- else }}
+
+Le mot de passe a été tiré au sort au déploiement. Pour le lire :
+
+```
+kubectl get secret {{ $secret }} -n {{ .Release.Namespace }} -o jsonpath='{.data.DEVICE_AGENT_PASSWORD}' | base64 -d ; echo
+```
+{{- end }}
+
+### 2. Installer l'app sur le téléphone
+
+1. Téléchargez l'installateur depuis la [dernière release](https://github.com/nic01asFr/MCP-Phone-Use/releases/latest) puis ouvrez-le.
+2. Dans l'installateur, validez « Télécharger et installer » (le lien de l'app est déjà pré-rempli).
+3. Ouvrez MCP Phone Use et saisissez l'adresse du relais : `{{ $base }}`
+4. Demandez un code d'appairage à votre assistant, saisissez-le dans l'app, puis activez l'accessibilité.
+
+Documentation : [MCP-Phone-Use sur GitHub](https://github.com/nic01asFr/MCP-Phone-Use#readme)
+
+Pour arrêter : Mes services → supprimer, ou
+`helm uninstall {{ .Release.Name }} -n {{ .Release.Namespace }}`
+(le mot de passe est conservé — annotation resource-policy: keep).
+{{- else }}
+### MCP Phone Use is running
+
+- Service health: [open]({{ $base }}/healthz)
+
+The server is a Kubernetes Deployment: it restarts automatically and is never
+auto-suspended. Note that it keeps its state (paired phones, sessions) **in
+memory**: a restart wipes it, and the phone must then be paired again.
+
+### 1. Connect your assistant (MCP connector)
+
+Connector address (Claude: Settings → Connectors → Add custom connector; any other
+MCP client: same address):
+
+```
+{{ $base }}/mcp
+```
+
+On first connection, a login page opens.
+
+Username: `{{ $user }}`
+
+{{- if $pwd }}
+
+Password / password: {{ $pwd }}
+{{- else }}
+
+The password was generated at deployment. To read it:
+
+```
+kubectl get secret {{ $secret }} -n {{ .Release.Namespace }} -o jsonpath='{.data.DEVICE_AGENT_PASSWORD}' | base64 -d ; echo
+```
+{{- end }}
+
+### 2. Install the app on the phone
+
+1. Download the installer from the [latest release](https://github.com/nic01asFr/MCP-Phone-Use/releases/latest) and open it.
+2. In the installer, tap "Download and install" (the app's link is already pre-filled).
+3. Open MCP Phone Use and enter the relay address: `{{ $base }}`
+4. Ask your assistant for a pairing code, enter it in the app, then enable accessibility.
+
+Documentation: [MCP-Phone-Use on GitHub](https://github.com/nic01asFr/MCP-Phone-Use#readme)
+
+To stop: My services → delete, or
+`helm uninstall {{ .Release.Name }} -n {{ .Release.Namespace }}`
+(the password is kept — resource-policy: keep annotation).
+{{- end }}

@@ -1,0 +1,89 @@
+# Valeurs par défaut du chart mcp-phone-use (Onyxia SSPCloud, self-hosted par-user).
+# Le relais garde son état (téléphones appairés, sessions) EN MÉMOIRE : pas de PVC,
+# et une seule réplique. Aucun secret n'est commité ici : le mot de passe naît dans
+# le namespace du user.
+
+# --- Image ---------------------------------------------------------------------
+image:
+  repository: ghcr.io/nic01asfr/mcp-phone-use
+  tag: latest
+  pullPolicy: Always
+
+nameOverride: ""
+fullnameOverride: ""
+
+# --- Identité Onyxia -----------------------------------------------------------
+onyxia:
+  friendlyName: "MCP Phone Use"
+
+# --- Relais --------------------------------------------------------------------
+app:
+  # Hostname public (surchargé par Onyxia, cf. values.schema.json).
+  host: ""
+  port: 8000
+
+# --- Connexion au relais (page de login OAuth) ---------------------------------
+auth:
+  # Identifiant : renseigné par Onyxia ({{user.idep}}), « admin » à défaut.
+  username: ""
+  # Mot de passe : passé par Onyxia ({{service.oneTimePassword}}) pour qu'il soit
+  # affiché dans les notes. Vide → tirage dans le Secret, stable entre upgrades.
+  password: ""
+
+# --- Langue des notes affichées dans « Mes services » --------------------------
+userPreferences:
+  language: fr
+
+# --- Sécurité pod --------------------------------------------------------------
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+
+# --- Ressources ----------------------------------------------------------------
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+# --- Répliques (état en mémoire : garder 1) -------------------------------------
+replicaCount: 1
+
+# Pause Onyxia : 0 réplique. Le bouton « Suspendre » de Mes services.
+global:
+  suspend: false
+
+# --- Service -------------------------------------------------------------------
+service:
+  type: ClusterIP
+  port: 8000
+
+# --- Ingress (classe onyxia = TLS auto via le wildcard du domaine) --------------
+ingress:
+  enabled: true
+  className: onyxia
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+
+# --- Probes (/healthz est public) -----------------------------------------------
+probes:
+  readiness:
+    enabled: true
+    path: /healthz
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 6
+  liveness:
+    enabled: true
+    path: /healthz
+    initialDelaySeconds: 20
+    periodSeconds: 30
+    timeoutSeconds: 5
+    failureThreshold: 3

@@ -18,6 +18,21 @@ This project is self-hosted — there is no central service managed by someone e
 5. You connect your AI assistant (Claude or another) to that same URL as an MCP connector, and generate a single-use pairing code
 6. You enter that code in the app — the connection is established, with cryptographic authentication on every future reconnection
 
+## Deploy on SSPCloud / Onyxia (catalog)
+
+On an Onyxia platform (such as SSPCloud), a ready-made Helm chart launches the relay in one click — no command line — and gives you a place to find your credentials again at any time.
+
+1. In Onyxia, add this repository as a catalog source (*My account*, or ask your platform administrators):
+   ```
+   https://raw.githubusercontent.com/nic01asFr/MCP-Phone-Use/main/helm-repo
+   ```
+2. *Catalog* → **mcp-phone-use** → *Launch*. The defaults are fine.
+3. In *My services*, click **Open**: the window shows the connector address (`https://…/mcp`), your username, and the password with a copy button.
+
+The password is generated at deployment and kept in a Kubernetes Secret, so it is still there after an upgrade. If the window does not show it, read it with `kubectl get secret <release>-mcp-phone-use -o jsonpath='{.data.DEVICE_AGENT_PASSWORD}' | base64 -d`.
+
+The relay keeps its state (paired phones, sessions) in memory: a restart wipes it, and the phone must be paired again.
+
 ## Deploy the relay
 
 With Docker (recommended):

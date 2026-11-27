@@ -1,0 +1,48 @@
+name: Build & push image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "relais/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".github/workflows/build.yml"
+  workflow_dispatch:
+
+env:
+  IMAGE: ghcr.io/nic01asfr/mcp-phone-use
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+
+      # Onyxia tire l'image sans authentification : le paquet doit etre public.
+      # Si l'appel echoue (droits du jeton), rendre le paquet public une fois a la main :
+      # GitHub > profil > Packages > mcp-phone-use > Package settings > Change visibility.
+      - name: Image publique (pull anonyme Onyxia)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api --method PATCH -H "Accept: application/vnd.github+json" \
+            "/user/packages/container/mcp-phone-use" -f visibility=public \
+            || echo "Image poussee. Visibilite publique a confirmer sur ghcr.io."

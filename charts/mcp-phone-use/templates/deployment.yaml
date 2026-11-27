@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mcp-phone-use.fullname" . }}
+  labels:
+    {{- include "mcp-phone-use.labels" . | nindent 4 }}
+spec:
+  replicas: {{ if .Values.global.suspend }}0{{ else }}{{ .Values.replicaCount }}{{ end }}
+  # État en mémoire : jamais deux pods en parallèle pendant une mise à jour.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "mcp-phone-use.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mcp-phone-use.selectorLabels" . | nindent 8 }}
+      annotations:
+        # Force le redéploiement si le Secret (identifiants) change.
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+      containers:
+        - name: relay
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+          ports:
+            - name: http
+              containerPort: {{ .Values.app.port }}
+              protocol: TCP
+          env:
+            - name: DEVICE_AGENT_HOST
+              value: "0.0.0.0"
+            - name: DEVICE_AGENT_PORT
+              value: {{ .Values.app.port | quote }}
+            - name: DEVICE_AGENT_SERVER_URL
+              value: "https://{{ .Values.app.host }}"
+            - name: DEVICE_AGENT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mcp-phone-use.fullname" . }}
+                  key: DEVICE_AGENT_USERNAME
+            - name: DEVICE_AGENT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mcp-phone-use.fullname" . }}
+                  key: DEVICE_AGENT_PASSWORD
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- if .Values.probes.readiness.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readiness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          {{- end }}
+          {{- if .Values.probes.liveness.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.liveness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          {{- end }}
