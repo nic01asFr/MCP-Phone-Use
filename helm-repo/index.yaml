@@ -3,6 +3,30 @@ entries:
   mcp-phone-use:
   - apiVersion: v2
     appVersion: 0.2.0
+    created: "2026-11-27T22:37:57.000000000Z"
+    description: 'MCP Phone Use — serveur MCP auto-hébergé qui donne à un assistant
+      IA (Claude ou tout client MCP) un accès sécurisé à un téléphone Android : lecture
+      de l''écran, actions, capture. Connecteur OAuth 2.1/PKCE. Image ghcr.io/nic01asfr/mcp-phone-use.'
+    digest: f4e993a9c9cdc5293fa3c633984184d419319eb20fa530afb75114a1e1951366
+    home: https://github.com/nic01asFr/MCP-Phone-Use
+    icon: https://raw.githubusercontent.com/nic01asFr/MCP-Phone-Use/main/relais/static_icon.svg
+    keywords:
+    - mcp
+    - android
+    - sspcloud
+    - onyxia
+    - self-hosted
+    maintainers:
+    - name: nic01asFr
+    name: mcp-phone-use
+    sources:
+    - https://github.com/nic01asFr/MCP-Phone-Use
+    type: application
+    urls:
+    - https://raw.githubusercontent.com/nic01asFr/MCP-Phone-Use/main/helm-repo/mcp-phone-use-0.1.1.tgz
+    version: 0.1.1
+  - apiVersion: v2
+    appVersion: 0.2.0
     created: "2026-11-27T18:32:42.091680074Z"
     description: 'MCP Phone Use — serveur MCP auto-hébergé qui donne à un assistant
       IA (Claude ou tout client MCP) un accès sécurisé à un téléphone Android : lecture
@@ -25,4 +49,4 @@ entries:
     urls:
     - https://raw.githubusercontent.com/nic01asFr/MCP-Phone-Use/main/helm-repo/mcp-phone-use-0.1.0.tgz
     version: 0.1.0
-generated: "2026-11-27T18:32:42.090548338Z"
+generated: "2026-11-27T22:37:57.000000000Z"
