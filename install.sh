@@ -25,6 +25,7 @@
 #   CHART_VERSION  version du chart                        (defaut : la derniere)
 #   REPO_URL       depot Helm                              (defaut : celui du projet)
 #   SHOW_NOTES     false pour ne pas afficher le mot de passe dans le terminal (defaut : true)
+#   HELM_TIMEOUT   attente du demarrage du pod                (defaut : 15m ; le cluster peut etre sature)
 #   DRY_RUN        true pour afficher les commandes sans rien creer
 set -euo pipefail
 
@@ -36,6 +37,7 @@ DOMAIN="${DOMAIN:-user.lab.sspcloud.fr}"
 LANGUAGE="${LANGUAGE:-fr}"
 SHOW_NOTES="${SHOW_NOTES:-true}"
 DRY_RUN="${DRY_RUN:-false}"
+HELM_TIMEOUT="${HELM_TIMEOUT:-15m}"
 
 say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 die() { printf '\033[31mErreur / Error: %s\033[0m\n' "$*" >&2; exit 1; }
@@ -96,7 +98,7 @@ run helm upgrade --install "$RELEASE" "$REPO_NAME/$CHART" \
   --set "userPreferences.language=$LANGUAGE" \
   ${PW_ARGS[@]+"${PW_ARGS[@]}"} \
   ${VERSION_ARGS[@]+"${VERSION_ARGS[@]}"} \
-  --wait --timeout 5m
+  --wait --timeout "$HELM_TIMEOUT"
 
 # --- 5. « Mes services » ---------------------------------------------------------------
 say "Enregistrement dans Onyxia « Mes services »"
