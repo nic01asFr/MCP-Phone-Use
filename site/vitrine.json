@@ -1,0 +1,123 @@
+{
+  "slug": "mcp-phone-use",
+  "nom": "MCP-Phone-Use",
+  "depot": "https://github.com/nic01asFr/MCP-Phone-Use",
+  "base": "/MCP-Phone-Use/",
+  "couleur": "#2E6FB7",
+  "licence": "MIT",
+  "inventaire": [
+    {
+      "fichier": "relais/server.py",
+      "motif": "^@mcp\\.tool\\(",
+      "attendu": 5,
+      "libelle": {
+        "fr": "outils MCP : trois pour le téléphone, deux pour l’appairage et l’état",
+        "en": "MCP tools: three for the phone, two for pairing and status"
+      }
+    }
+  ],
+  "fr": {
+    "titre": "MCP-Phone-Use — piloter un téléphone Android depuis un assistant IA",
+    "pitch": "Un assistant IA compatible MCP lit l’écran d’un téléphone Android et agit dessus (toucher, glisser, saisir du texte, lancer des applications). Un relais auto-hébergé fait le lien ; une application sur le téléphone s’y connecte.",
+    "pourQui": "qui veut qu’un assistant IA lise l’écran d’un téléphone Android et agisse dessus, avec un relais qu’il héberge lui-même.",
+    "comment": [
+      "Une application Android lit l’écran grâce au service d’accessibilité et peut le capturer.",
+      "Elle se connecte, en sortie, à un relais MCP auto-hébergé.",
+      "L’assistant agit sur le téléphone avec trois outils : lire l’interface, agir (toucher, glisser, saisir, lancer une application) et capturer l’écran ; deux autres servent à l’appairage et à l’état de l’appareil.",
+      "Le téléphone s’apparie avec un code à usage unique."
+    ],
+    "points": [
+      "Trois outils : lire la hiérarchie d’accessibilité de l’application au premier plan, agir (toucher, glisser, saisir, touches système, lancer une application) et capturer l’écran.",
+      "Aucun ADB ni ordinateur local : le téléphone se connecte au relais, qui est hébergé par la personne.",
+      "Un Dockerfile et un chart Helm pour SSPCloud/Onyxia sont fournis ; une release publie l’application et son installateur.",
+      "Appairage par un code à usage unique valable 10 minutes ; la capture d’écran demande une confirmation système à chaque session, que l’assistant ne valide jamais lui-même.",
+      "Un fichier SECURITY.md décrit le modèle de sécurité, les tests faits et les limites connues ; licence MIT."
+    ],
+    "limites": [
+      "Ce n’est pas un serveur MCP local qu’on lance d’une commande : le relais est à déployer, et le premier déploiement prend 30 à 60 minutes selon le README.",
+      "L’application est distribuée hors Play Store : il faut contourner le blocage Android « Paramètres restreints », ce que fait l’installateur fourni.",
+      "Le registre des appareils est gardé en mémoire et perdu au redémarrage du relais ; sa persistance est au backlog."
+    ],
+    "faq": [
+      {
+        "q": "Faut-il ADB ou un ordinateur local ?",
+        "a": "Non : le téléphone se connecte directement au relais."
+      },
+      {
+        "q": "Fonctionne-t-il avec d’autres assistants que Claude ?",
+        "a": "Oui : il s’adresse à tout client MCP compatible."
+      },
+      {
+        "q": "Où sont décrites les limites de sécurité ?",
+        "a": "Dans le fichier SECURITY.md du dépôt."
+      },
+      {
+        "q": "Quelle licence ?",
+        "a": "MIT."
+      }
+    ],
+    "tags": [
+      "Serveur MCP",
+      "Android",
+      "Accessibilité",
+      "Auto-hébergé",
+      "MIT"
+    ],
+    "brancher": {
+      "texte": "Le relais se déploie sur un hébergement joignable en HTTPS (Dockerfile fourni, ou chart Helm pour SSPCloud/Onyxia). L’assistant s’y branche comme à tout serveur MCP, à l’adresse du relais suivie de /mcp ; l’application, installée depuis la dernière release, s’apparie avec un code à usage unique. Le guide pas à pas est dans CONTRIBUTING.md.",
+      "code": "https://<adresse-du-relais>/mcp"
+    }
+  },
+  "en": {
+    "titre": "MCP-Phone-Use — drive an Android phone from an AI assistant",
+    "pitch": "An MCP-compatible AI assistant reads an Android phone’s screen and acts on it (tap, swipe, type, launch apps). A self-hosted relay links the two; an app on the phone connects to it.",
+    "pourQui": "anyone who wants an AI assistant to read an Android phone’s screen and act on it, with a relay they host themselves.",
+    "comment": [
+      "An Android app reads the screen through the accessibility service and can capture it.",
+      "It connects outwards to an MCP self-hosted relay.",
+      "The assistant acts on the phone with three tools: read the interface, act (tap, swipe, type, launch an app) and capture the screen; two more handle pairing and device status.",
+      "The phone pairs with a single-use code."
+    ],
+    "points": [
+      "Three tools: read the accessibility tree of the foreground app, act (tap, swipe, type, system keys, launch an app) and capture the screen.",
+      "No ADB and no local computer: the phone connects to the relay, which the person hosts.",
+      "A Dockerfile and a Helm chart for SSPCloud/Onyxia are provided; a release ships the app and its installer.",
+      "Pairing with a single-use code valid for 10 minutes; screen capture asks for a system confirmation each session, which the assistant never accepts by itself.",
+      "A SECURITY.md describes the security model, the tests done and the known limits; MIT licence."
+    ],
+    "limites": [
+      "It is not a local MCP server started with one command: the relay has to be deployed, and a first deployment takes 30 to 60 minutes according to the README.",
+      "The app is distributed outside the Play Store: Android’s “Restricted settings” block has to be worked around, which the supplied installer does.",
+      "The device registry is kept in memory and lost when the relay restarts; persisting it is on the backlog."
+    ],
+    "faq": [
+      {
+        "q": "Is ADB or a local computer needed?",
+        "a": "No: the phone connects straight to the relay."
+      },
+      {
+        "q": "Does it work with assistants other than Claude?",
+        "a": "Yes: it targets any compatible MCP client."
+      },
+      {
+        "q": "Where are the security limits described?",
+        "a": "In the repository’s SECURITY.md file."
+      },
+      {
+        "q": "Which licence?",
+        "a": "MIT."
+      }
+    ],
+    "tags": [
+      "MCP server",
+      "Android",
+      "Accessibility",
+      "Self-hosted",
+      "MIT"
+    ],
+    "brancher": {
+      "texte": "The relay is deployed on hosting reachable over HTTPS (Dockerfile provided, or Helm chart for SSPCloud/Onyxia). The assistant connects to it like any MCP server, at the relay address followed by /mcp; the app, installed from the latest release, pairs with a single-use code. The step-by-step guide is in CONTRIBUTING.md.",
+      "code": "https://<relay-address>/mcp"
+    }
+  }
+}

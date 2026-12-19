@@ -35,3 +35,6 @@ last_capture.jpg
 
 # Cle de signature release, jamais partagee
 android-device-agent/app/keystore.properties
+
+# Vitrine générée (site/generate.mjs)
+site/dist/
