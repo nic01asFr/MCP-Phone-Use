@@ -18,6 +18,7 @@
   ],
   "fr": {
     "titre": "MCP-Phone-Use — piloter un téléphone Android depuis un assistant IA",
+    "description": "Serveur MCP auto-hébergé pour piloter un téléphone Android depuis un assistant IA, sans ADB ni ordinateur local.",
     "pitch": "Un assistant IA compatible MCP lit l’écran d’un téléphone Android et agit dessus (toucher, glisser, saisir du texte, lancer des applications). Un relais auto-hébergé fait le lien ; une application sur le téléphone s’y connecte.",
     "pourQui": "qui veut qu’un assistant IA lise l’écran d’un téléphone Android et agisse dessus, avec un relais qu’il héberge lui-même.",
     "comment": [
@@ -70,6 +71,7 @@
   },
   "en": {
     "titre": "MCP-Phone-Use — drive an Android phone from an AI assistant",
+    "description": "Self-hosted MCP server to control an Android phone from an AI assistant, with no ADB and no local computer.",
     "pitch": "An MCP-compatible AI assistant reads an Android phone’s screen and acts on it (tap, swipe, type, launch apps). A self-hosted relay links the two; an app on the phone connects to it.",
     "pourQui": "anyone who wants an AI assistant to read an Android phone’s screen and act on it, with a relay they host themselves.",
     "comment": [
