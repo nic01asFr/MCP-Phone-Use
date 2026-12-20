@@ -1,125 +1,287 @@
 {
+  "moteur": 1,
   "slug": "mcp-phone-use",
   "nom": "MCP-Phone-Use",
-  "depot": "https://github.com/nic01asFr/MCP-Phone-Use",
+  "depot": "nic01asFr/MCP-Phone-Use",
   "base": "/MCP-Phone-Use/",
-  "couleur": "#2E6FB7",
+  "registre": "technique",
+  "hote": null,
   "licence": "MIT",
+  "techs": [
+    "mcp"
+  ],
+  "maj": "2026-12-19",
   "inventaire": [
     {
       "fichier": "relais/server.py",
       "motif": "^@mcp\\.tool\\(",
       "attendu": 5,
-      "libelle": {
-        "fr": "outils MCP : trois pour le téléphone, deux pour l’appairage et l’état",
-        "en": "MCP tools: three for the phone, two for pairing and status"
-      }
+      "cle": "outils"
     }
   ],
   "fr": {
     "titre": "MCP-Phone-Use — piloter un téléphone Android depuis un assistant IA",
     "description": "Serveur MCP auto-hébergé pour piloter un téléphone Android depuis un assistant IA, sans ADB ni ordinateur local.",
-    "pitch": "Un assistant IA compatible MCP lit l’écran d’un téléphone Android et agit dessus (toucher, glisser, saisir du texte, lancer des applications). Un relais auto-hébergé fait le lien ; une application sur le téléphone s’y connecte.",
-    "pourQui": "qui veut qu’un assistant IA lise l’écran d’un téléphone Android et agisse dessus, avec un relais qu’il héberge lui-même.",
-    "comment": [
-      "Une application Android lit l’écran grâce au service d’accessibilité et peut le capturer.",
-      "Elle se connecte, en sortie, à un relais MCP auto-hébergé.",
-      "L’assistant agit sur le téléphone avec trois outils : lire l’interface, agir (toucher, glisser, saisir, lancer une application) et capturer l’écran ; deux autres servent à l’appairage et à l’état de l’appareil.",
-      "Le téléphone s’apparie avec un code à usage unique."
-    ],
-    "points": [
-      "Trois outils : lire la hiérarchie d’accessibilité de l’application au premier plan, agir (toucher, glisser, saisir, touches système, lancer une application) et capturer l’écran.",
-      "Aucun ADB ni ordinateur local : le téléphone se connecte au relais, qui est hébergé par la personne.",
-      "Un Dockerfile et un chart Helm pour SSPCloud/Onyxia sont fournis ; une release publie l’application et son installateur.",
-      "Appairage par un code à usage unique valable 10 minutes ; la capture d’écran demande une confirmation système à chaque session, que l’assistant ne valide jamais lui-même.",
-      "Un fichier SECURITY.md décrit le modèle de sécurité, les tests faits et les limites connues ; licence MIT."
-    ],
-    "limites": [
-      "Ce n’est pas un serveur MCP local qu’on lance d’une commande : le relais est à déployer, et le premier déploiement prend 30 à 60 minutes selon le README.",
-      "L’application est distribuée hors Play Store : il faut contourner le blocage Android « Paramètres restreints », ce que fait l’installateur fourni.",
-      "Le registre des appareils est gardé en mémoire et perdu au redémarrage du relais ; sa persistance est au backlog."
-    ],
-    "faq": [
+    "sur": "Service MCP",
+    "h1": "Piloter un téléphone Android depuis un assistant IA",
+    "chapo": "Un assistant IA compatible MCP lit l’écran d’un téléphone Android et agit dessus (toucher, glisser, saisir du texte, lancer des applications). Un relais auto-hébergé fait le lien ; une application sur le téléphone s’y connecte.",
+    "actions": [
       {
-        "q": "Faut-il ADB ou un ordinateur local ?",
-        "a": "Non : le téléphone se connecte directement au relais."
+        "texte": "Démarrer",
+        "href": "#s-demarrer-4"
       },
       {
-        "q": "Fonctionne-t-il avec d’autres assistants que Claude ?",
-        "a": "Oui : il s’adresse à tout client MCP compatible."
-      },
-      {
-        "q": "Où sont décrites les limites de sécurité ?",
-        "a": "Dans le fichier SECURITY.md du dépôt."
-      },
-      {
-        "q": "Quelle licence ?",
-        "a": "MIT."
+        "texte": "Code source",
+        "href": "https://github.com/nic01asFr/MCP-Phone-Use"
       }
     ],
-    "tags": [
-      "Serveur MCP",
-      "Android",
-      "Accessibilité",
-      "Auto-hébergé",
-      "MIT"
-    ],
-    "brancher": {
-      "texte": "Le relais se déploie sur un hébergement joignable en HTTPS (Dockerfile fourni, ou chart Helm pour SSPCloud/Onyxia). L’assistant s’y branche comme à tout serveur MCP, à l’adresse du relais suivie de /mcp ; l’application, installée depuis la dernière release, s’apparie avec un code à usage unique. Le guide pas à pas est dans CONTRIBUTING.md.",
-      "code": "https://<adresse-du-relais>/mcp"
-    }
+    "sections": [
+      {
+        "slot": "promesse",
+        "titre": "Un téléphone qu’un assistant sait utiliser",
+        "texte": [
+          "Un assistant IA lit l’écran d’un téléphone Android et agit dessus, sans câble ni ordinateur à côté, par un relais que son propriétaire héberge.",
+          "Pour qui veut qu’un assistant IA lise l’écran d’un téléphone Android et agisse dessus, avec un relais qu’il héberge lui-même."
+        ]
+      },
+      {
+        "slot": "apercu",
+        "titre": "L’application sur l’écran d’accueil",
+        "galerie": [
+          {
+            "src": "assets/accueil.webp",
+            "alt": "Icône MCP Phone Use sur l’écran d’accueil"
+          }
+        ]
+      },
+      {
+        "slot": "capacites",
+        "titre": "Ce qu’il permet",
+        "chiffres": [
+          {
+            "valeur": "{{outils}}",
+            "libelle": "outils MCP : trois pour le téléphone, deux pour l’appairage et l’état"
+          }
+        ],
+        "points": [
+          {
+            "texte": "Trois outils : lire la hiérarchie d’accessibilité de l’application au premier plan, agir (toucher, glisser, saisir, touches système, lancer une application) et capturer l’écran."
+          },
+          {
+            "texte": "Aucun ADB ni ordinateur local : le téléphone se connecte au relais, qui est hébergé par la personne."
+          },
+          {
+            "texte": "Un Dockerfile et un chart Helm pour SSPCloud/Onyxia sont fournis ; une release publie l’application et son installateur."
+          },
+          {
+            "texte": "Appairage par un code à usage unique valable 10 minutes ; la capture d’écran demande une confirmation système à chaque session, que l’assistant ne valide jamais lui-même."
+          },
+          {
+            "texte": "Un fichier SECURITY.md décrit le modèle de sécurité, les tests faits et les limites connues ; licence MIT."
+          }
+        ]
+      },
+      {
+        "slot": "parcours",
+        "titre": "Comment ça marche",
+        "etapes": [
+          {
+            "texte": "Une application Android lit l’écran grâce au service d’accessibilité et peut le capturer."
+          },
+          {
+            "texte": "Elle se connecte, en sortie, à un relais MCP auto-hébergé."
+          },
+          {
+            "texte": "L’assistant agit sur le téléphone avec trois outils : lire l’interface, agir (toucher, glisser, saisir, lancer une application) et capturer l’écran ; deux autres servent à l’appairage et à l’état de l’appareil."
+          },
+          {
+            "texte": "Le téléphone s’apparie avec un code à usage unique."
+          }
+        ]
+      },
+      {
+        "slot": "demarrer",
+        "titre": "Démarrer",
+        "texte": [
+          "Le relais se déploie sur un hébergement joignable en HTTPS (Dockerfile fourni, ou chart Helm pour SSPCloud/Onyxia). L’assistant s’y branche comme à tout serveur MCP, à l’adresse du relais suivie de /mcp ; l’application, installée depuis la dernière release, s’apparie avec un code à usage unique. Le guide pas à pas est dans CONTRIBUTING.md."
+        ],
+        "code": [
+          {
+            "titre": "Adresse du connecteur",
+            "texte": "https://<adresse-du-relais>/mcp"
+          }
+        ]
+      },
+      {
+        "slot": "savoir",
+        "titre": "Limites et état",
+        "points": [
+          {
+            "texte": "Ce n’est pas un serveur MCP local qu’on lance d’une commande : le relais est à déployer, et le premier déploiement prend 30 à 60 minutes selon le README."
+          },
+          {
+            "texte": "L’application est distribuée hors Play Store : il faut contourner le blocage Android « Paramètres restreints », ce que fait l’installateur fourni."
+          },
+          {
+            "texte": "Le registre des appareils est gardé en mémoire et perdu au redémarrage du relais ; sa persistance est au backlog."
+          }
+        ],
+        "faq": [
+          {
+            "q": "Faut-il ADB ou un ordinateur local ?",
+            "r": "Non : le téléphone se connecte directement au relais."
+          },
+          {
+            "q": "Fonctionne-t-il avec d’autres assistants que Claude ?",
+            "r": "Oui : il s’adresse à tout client MCP compatible."
+          },
+          {
+            "q": "Où sont décrites les limites de sécurité ?",
+            "r": "Dans le fichier SECURITY.md du dépôt."
+          },
+          {
+            "q": "Quelle licence ?",
+            "r": "MIT."
+          }
+        ]
+      }
+    ]
   },
   "en": {
     "titre": "MCP-Phone-Use — drive an Android phone from an AI assistant",
     "description": "Self-hosted MCP server to control an Android phone from an AI assistant, with no ADB and no local computer.",
-    "pitch": "An MCP-compatible AI assistant reads an Android phone’s screen and acts on it (tap, swipe, type, launch apps). A self-hosted relay links the two; an app on the phone connects to it.",
-    "pourQui": "anyone who wants an AI assistant to read an Android phone’s screen and act on it, with a relay they host themselves.",
-    "comment": [
-      "An Android app reads the screen through the accessibility service and can capture it.",
-      "It connects outwards to an MCP self-hosted relay.",
-      "The assistant acts on the phone with three tools: read the interface, act (tap, swipe, type, launch an app) and capture the screen; two more handle pairing and device status.",
-      "The phone pairs with a single-use code."
-    ],
-    "points": [
-      "Three tools: read the accessibility tree of the foreground app, act (tap, swipe, type, system keys, launch an app) and capture the screen.",
-      "No ADB and no local computer: the phone connects to the relay, which the person hosts.",
-      "A Dockerfile and a Helm chart for SSPCloud/Onyxia are provided; a release ships the app and its installer.",
-      "Pairing with a single-use code valid for 10 minutes; screen capture asks for a system confirmation each session, which the assistant never accepts by itself.",
-      "A SECURITY.md describes the security model, the tests done and the known limits; MIT licence."
-    ],
-    "limites": [
-      "It is not a local MCP server started with one command: the relay has to be deployed, and a first deployment takes 30 to 60 minutes according to the README.",
-      "The app is distributed outside the Play Store: Android’s “Restricted settings” block has to be worked around, which the supplied installer does.",
-      "The device registry is kept in memory and lost when the relay restarts; persisting it is on the backlog."
-    ],
-    "faq": [
+    "sur": "MCP service",
+    "h1": "Drive an Android phone from an AI assistant",
+    "chapo": "An MCP-compatible AI assistant reads an Android phone’s screen and acts on it (tap, swipe, type, launch apps). A self-hosted relay links the two; an app on the phone connects to it.",
+    "actions": [
       {
-        "q": "Is ADB or a local computer needed?",
-        "a": "No: the phone connects straight to the relay."
+        "texte": "Get started",
+        "href": "#s-demarrer-4"
       },
       {
-        "q": "Does it work with assistants other than Claude?",
-        "a": "Yes: it targets any compatible MCP client."
-      },
-      {
-        "q": "Where are the security limits described?",
-        "a": "In the repository’s SECURITY.md file."
-      },
-      {
-        "q": "Which licence?",
-        "a": "MIT."
+        "texte": "Source code",
+        "href": "https://github.com/nic01asFr/MCP-Phone-Use"
       }
     ],
-    "tags": [
-      "MCP server",
-      "Android",
-      "Accessibility",
-      "Self-hosted",
-      "MIT"
-    ],
-    "brancher": {
-      "texte": "The relay is deployed on hosting reachable over HTTPS (Dockerfile provided, or Helm chart for SSPCloud/Onyxia). The assistant connects to it like any MCP server, at the relay address followed by /mcp; the app, installed from the latest release, pairs with a single-use code. The step-by-step guide is in CONTRIBUTING.md.",
-      "code": "https://<relay-address>/mcp"
-    }
+    "sections": [
+      {
+        "slot": "promesse",
+        "titre": "A phone an assistant can use",
+        "texte": [
+          "An AI assistant reads the screen of an Android phone and acts on it, with no cable and no computer next to it, through a relay its owner hosts.",
+          "For anyone who wants an AI assistant to read an Android phone’s screen and act on it, with a relay they host themselves."
+        ]
+      },
+      {
+        "slot": "apercu",
+        "titre": "The app on the home screen",
+        "galerie": [
+          {
+            "src": "assets/accueil.webp",
+            "alt": "MCP Phone Use icon on the home screen"
+          }
+        ]
+      },
+      {
+        "slot": "capacites",
+        "titre": "What it does",
+        "chiffres": [
+          {
+            "valeur": "{{outils}}",
+            "libelle": "MCP tools: three for the phone, two for pairing and status"
+          }
+        ],
+        "points": [
+          {
+            "texte": "Three tools: read the accessibility tree of the foreground app, act (tap, swipe, type, system keys, launch an app) and capture the screen."
+          },
+          {
+            "texte": "No ADB and no local computer: the phone connects to the relay, which the person hosts."
+          },
+          {
+            "texte": "A Dockerfile and a Helm chart for SSPCloud/Onyxia are provided; a release ships the app and its installer."
+          },
+          {
+            "texte": "Pairing with a single-use code valid for 10 minutes; screen capture asks for a system confirmation each session, which the assistant never accepts by itself."
+          },
+          {
+            "texte": "A SECURITY.md describes the security model, the tests done and the known limits; MIT licence."
+          }
+        ]
+      },
+      {
+        "slot": "parcours",
+        "titre": "How it works",
+        "etapes": [
+          {
+            "texte": "An Android app reads the screen through the accessibility service and can capture it."
+          },
+          {
+            "texte": "It connects outwards to an MCP self-hosted relay."
+          },
+          {
+            "texte": "The assistant acts on the phone with three tools: read the interface, act (tap, swipe, type, launch an app) and capture the screen; two more handle pairing and device status."
+          },
+          {
+            "texte": "The phone pairs with a single-use code."
+          }
+        ]
+      },
+      {
+        "slot": "demarrer",
+        "titre": "Get started",
+        "texte": [
+          "The relay is deployed on hosting reachable over HTTPS (Dockerfile provided, or Helm chart for SSPCloud/Onyxia). The assistant connects to it like any MCP server, at the relay address followed by /mcp; the app, installed from the latest release, pairs with a single-use code. The step-by-step guide is in CONTRIBUTING.md."
+        ],
+        "code": [
+          {
+            "titre": "Connector address",
+            "texte": "https://<relay-address>/mcp"
+          }
+        ]
+      },
+      {
+        "slot": "savoir",
+        "titre": "Limits and status",
+        "points": [
+          {
+            "texte": "It is not a local MCP server started with one command: the relay has to be deployed, and a first deployment takes 30 to 60 minutes according to the README."
+          },
+          {
+            "texte": "The app is distributed outside the Play Store: Android’s “Restricted settings” block has to be worked around, which the supplied installer does."
+          },
+          {
+            "texte": "The device registry is kept in memory and lost when the relay restarts; persisting it is on the backlog."
+          }
+        ],
+        "faq": [
+          {
+            "q": "Is ADB or a local computer needed?",
+            "r": "No: the phone connects straight to the relay."
+          },
+          {
+            "q": "Does it work with assistants other than Claude?",
+            "r": "Yes: it targets any compatible MCP client."
+          },
+          {
+            "q": "Where are the security limits described?",
+            "r": "In the repository’s SECURITY.md file."
+          },
+          {
+            "q": "Which licence?",
+            "r": "MIT."
+          }
+        ]
+      }
+    ]
+  },
+  "image": {
+    "src": "assets/ecran-principal.webp",
+    "alt": {
+      "fr": "Écran principal de l’application, connecté",
+      "en": "Main screen of the app, connected"
+    },
+    "largeur": 540,
+    "hauteur": 1200
   }
 }
