@@ -145,6 +145,10 @@ class MainActivity : AppCompatActivity() {
         // arriere-plan (quasi systematique ici, il faut revenir a Claude pour
         // rapporter) — sans ce relais, elle ne reprend jamais toute seule.
         if (prefs.getString("session_token", null) != null) {
+            // « Connecte » doit etre vrai : apres une mise a jour ou un arret du
+            // processus, le service ne tourne plus. Sans effet s'il tourne deja ; si la
+            // session a expire, il l'apprend du relais et se ferme.
+            PollingService.start(this)
             startPulseAnimation()
         }
     }

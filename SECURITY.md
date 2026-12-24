@@ -14,7 +14,7 @@ This document honestly describes MCP Phone Use's security model — what's teste
 
 **A command never runs late**: it disappears when the tool that issued it stops waiting, or when the session ends.
 
-**Protected screens on the phone**: no reading, no image and no gesture while a bank, a messaging app, a password manager, the settings or this app itself is visible. The Android app enforces this, so it holds even if the relay is compromised. Password fields are masked and cannot be filled remotely.
+**Protected screens on the phone**: no reading, no image and no gesture while a bank, a messaging app, a password manager, the settings, the notification shade or this app itself is visible. The Android app enforces this, so it holds even if the relay is compromised. Password fields are masked and cannot be filled remotely.
 
 **Explicit sign-in**: the page names the client and the service that will receive access; only the services in `DEVICE_AGENT_REDIRECT_HOSTS` are accepted. Replaying a refresh token cuts every access issued from the same sign-in.
 
@@ -35,7 +35,7 @@ This document honestly describes MCP Phone Use's security model — what's teste
 - **Single-user design**: one account, no multi-factor authentication. Suited to a personal, self-hosted use, not to a service shared between several people as-is.
 - **No persistence**: state (enrolled devices, sessions) lives in memory — restarting the relay wipes everything. Trade-off: this also acts, de facto, as a full revocation mechanism in case of doubt.
 - **A newly enrolled device replaces the previous one**: the old key and session are removed, and the relay logs it. No notification is sent.
-- **The list of protected screens is not exhaustive**: it relies on app names. An unknown bank, or a message shown as a notification over an ordinary app, remains visible.
+- **The list of protected screens is not exhaustive**: it relies on app names. An unknown bank remains visible. A heads-up message blocks the screen while it is shown, provided Android reports it as a system window.
 - **A website opened in the browser is not protected**, even a bank's.
 - **The relay sees what passes through it**: encrypted with HTTPS on the network, not end to end. Nothing is written to disk.
 - **App signing**: distributed APKs are debug-signed. A production signature is the responsibility of whoever deploys their own instance (see `CONTRIBUTING.md`).

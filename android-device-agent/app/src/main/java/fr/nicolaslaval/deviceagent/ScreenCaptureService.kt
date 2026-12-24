@@ -69,6 +69,10 @@ class ScreenCaptureService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
 
+    // Android n'envoie une image que lorsque l'ecran change : sans nouvelle image, la
+    // derniere est encore exacte. En memoire seulement, effacee avec le service.
+    private var lastJpeg: ByteArray? = null
+
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
             virtualDisplay?.release()
@@ -181,7 +185,7 @@ class ScreenCaptureService : Service() {
                 null
             }
             if (image == null) {
-                if (cont.isActive) cont.resume(null)
+                if (cont.isActive) cont.resume(lastJpeg)
                 return@suspendCancellableCoroutine
             }
             try {
@@ -200,8 +204,10 @@ class ScreenCaptureService : Service() {
 
                 val out = ByteArrayOutputStream()
                 cropped.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out)
-                if (cont.isActive) cont.resume(out.toByteArray())
+                lastJpeg = out.toByteArray()
+                if (cont.isActive) cont.resume(lastJpeg)
             } catch (e: Exception) {
+                lastJpeg = null
                 if (cont.isActive) cont.resume(null)
             } finally {
                 image.close()
@@ -218,6 +224,7 @@ class ScreenCaptureService : Service() {
         imageReader?.close()
         mediaProjection?.unregisterCallback(projectionCallback)
         mediaProjection?.stop()
+        lastJpeg = null
         if (instance === this) instance = null
         super.onDestroy()
     }

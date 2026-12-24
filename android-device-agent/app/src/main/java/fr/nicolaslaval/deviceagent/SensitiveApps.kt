@@ -33,6 +33,13 @@ object SensitiveApps {
         "packageinstaller", "permissioncontroller",
     )
 
+    /**
+     * Le systeme affiche-t-il autre chose que ses barres ? Le volet et les incrustations
+     * montrent des messages et des codes ; les dialogues accordent des droits.
+     */
+    fun isSystemPanel(packageName: String?, windowHeight: Int, screenHeight: Int): Boolean =
+        packageName == "com.android.systemui" && windowHeight * 10 > screenHeight
+
     fun isBlocked(packageName: String?, ownPackage: String): Boolean {
         val name = packageName?.lowercase(Locale.ROOT)
         if (name.isNullOrBlank() || name == ownPackage.lowercase(Locale.ROOT)) return true

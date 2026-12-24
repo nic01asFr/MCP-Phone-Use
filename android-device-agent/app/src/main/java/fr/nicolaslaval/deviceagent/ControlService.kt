@@ -64,22 +64,29 @@ class ControlService : AccessibilityService() {
 
     /** L'erreur a rendre si une app protegee est visible, meme en ecran scinde ; sinon null. */
     fun sensitiveScreenError(): JSONObject? {
-        val visible = windows.orEmpty()
+        val shown = windows.orEmpty()
+        val screenHeight = resources.displayMetrics.heightPixels
+        val systemPanel = shown.any {
+            val bounds = android.graphics.Rect().also(it::getBoundsInScreen)
+            SensitiveApps.isSystemPanel(it.root?.packageName?.toString(), bounds.height(), screenHeight)
+        }
+        val visible = shown
             .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
             .map { it.root?.packageName?.toString() }
             .ifEmpty { listOf(rootInActiveWindow?.packageName?.toString()) }
-        return if (visible.any { SensitiveApps.isBlocked(it, packageName) }) refusal() else null
+        return if (systemPanel || visible.any { SensitiveApps.isBlocked(it, packageName) }) refusal() else null
     }
 
     private fun refusal(): JSONObject = JSONObject().put("ok", false)
-        .put("error", "Ecran protege (banque, messages, mots de passe, reglages) : ni lecture ni action.")
+        .put("error", "Ecran protege (banque, messages, notifications, mots de passe, reglages) : ni lecture ni action.")
 
     private fun dumpUi(): JSONObject {
-        // Lit TOUTES les fenetres visibles (utile en ecran scinde : deux apps ont
-        // chacune leur fenetre). rootInActiveWindow seul ne verrait que celle qui
+        // Lit les fenetres de TOUTES les apps visibles (utile en ecran scinde : deux apps
+        // ont chacune la leur), mais pas celles du systeme : les icones de la barre d'etat
+        // portent le texte des notifications. rootInActiveWindow seul ne verrait que celle qui
         // a le focus clavier/input, pas forcement les deux panneaux.
-        val visibleWindows = windows
-        if (visibleWindows.isNullOrEmpty()) {
+        val visibleWindows = windows.orEmpty().filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        if (visibleWindows.isEmpty()) {
             val root = rootInActiveWindow
                 ?: return JSONObject().put("ok", false).put("error", "aucune fenetre active")
             val nodes = JSONArray()

@@ -16,7 +16,7 @@ Ce document décrit honnêtement le modèle de sécurité de MCP Phone Use — c
 
 **Une commande ne part jamais en retard** : elle disparaît avec l'attente de l'outil qui l'a émise, ou à la fin de la session.
 
-**Des écrans protégés sur le téléphone** : ni lecture, ni image, ni geste quand une banque, une messagerie, un gestionnaire de mots de passe, les réglages ou l'app elle-même est visible. Le blocage est fait par l'app Android, donc il tient même si le relais est compromis. Les champs de mot de passe sont masqués et ne peuvent pas être remplis à distance.
+**Des écrans protégés sur le téléphone** : ni lecture, ni image, ni geste quand une banque, une messagerie, un gestionnaire de mots de passe, les réglages, le volet des notifications ou l'app elle-même est visible. Le blocage est fait par l'app Android, donc il tient même si le relais est compromis. Les champs de mot de passe sont masqués et ne peuvent pas être remplis à distance.
 
 **Connexion explicite** : la page nomme le client et le service qui recevra l'accès ; seuls les services de `DEVICE_AGENT_REDIRECT_HOSTS` sont admis. Un jeton de renouvellement rejoué coupe tous les accès issus de la même connexion.
 
@@ -37,7 +37,7 @@ Ce document décrit honnêtement le modèle de sécurité de MCP Phone Use — c
 - **Conception mono-utilisateur** : un seul compte, pas d'authentification à plusieurs facteurs. Adapté à un usage personnel auto-hébergé, pas à un service partagé entre plusieurs personnes en l'état.
 - **Pas de persistance** : l'état (appareils enrôlés, sessions) vit en mémoire — un redémarrage du relais efface tout. Contrepartie : c'est aussi, de fait, un mécanisme de révocation totale en cas de doute.
 - **Un nouvel appareil enrôlé remplace l'ancien** : la clé et la session de l'ancien sont retirées, et le relais l'écrit dans son journal. Aucune notification n'est envoyée.
-- **La liste des écrans protégés n'est pas exhaustive** : elle repose sur des noms d'apps. Une banque inconnue, ou un message affiché en notification par-dessus une app ordinaire, reste visible.
+- **La liste des écrans protégés n'est pas exhaustive** : elle repose sur des noms d'apps. Une banque inconnue, reste visible. Un message en incrustation bloque l'écran pendant qu'il s'affiche, si Android le signale comme fenêtre du système.
 - **Un site web ouvert dans le navigateur n'est pas protégé**, même celui d'une banque.
 - **Le relais voit ce qui transite** : chiffré en HTTPS sur le réseau, pas de bout en bout. Rien n'est écrit sur disque.
 - **Signature de l'app** : les APK distribuées le sont en signature de débogage. Une signature de production reste à la charge de qui déploie sa propre instance (voir `CONTRIBUTING.md`).

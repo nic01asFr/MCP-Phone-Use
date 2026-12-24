@@ -34,7 +34,7 @@ import org.json.JSONObject
 class PollingService : Service() {
 
     companion object {
-        private const val CHANNEL_ID = "device_agent_polling"
+        private const val CHANNEL_ID = "device_agent_session"  // nouveau nom : Android fige l'importance d'un canal
         private const val NOTIF_ID = 1
         private const val ACTION_CUT = "fr.nicolaslaval.deviceagent.CUT"
         private const val HTTP_UNAUTHORIZED = 401
@@ -189,9 +189,14 @@ class PollingService : Service() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // Importance normale pour que « Couper » reste a portee de doigt, et non
+            // range parmi les notifications silencieuses. Ni son ni vibration.
             val channel = NotificationChannel(
-                CHANNEL_ID, "device-agent actif", NotificationManager.IMPORTANCE_LOW
-            )
+                CHANNEL_ID, "Telephone pilotable", NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                setSound(null, null)
+                enableVibration(false)
+            }
             (getSystemService(NotificationManager::class.java))?.createNotificationChannel(channel)
         }
     }
@@ -203,10 +208,13 @@ class PollingService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("device-agent")
-            .setContentText("Connecte — pret a recevoir des commandes")
+            .setContentTitle("Téléphone pilotable à distance")
+            .setContentText("Touche « Couper » pour arrêter tout de suite")
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setOngoing(true)
+            // Publique (elle ne contient rien de prive) : sinon Android 15 masque son
+            // contenu, et donc « Couper », pendant un partage d'ecran.
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Couper", cut)
             .build()
     }

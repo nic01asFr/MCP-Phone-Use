@@ -43,6 +43,16 @@ class SensitiveAppsTest {
     }
 
     @Test
+    fun unPanneauDuSystemeEstBloqueMaisPasSesBarres() {
+        val ui = "com.android.systemui"
+        // Volet ouvert, ecran verrouille, dialogue de consentement, message en incrustation.
+        listOf(1280, 640, 160).forEach { assertTrue("$it", SensitiveApps.isSystemPanel(ui, it, 1280)) }
+        // Barre d'etat, barre de navigation.
+        listOf(48, 96).forEach { assertFalse("$it", SensitiveApps.isSystemPanel(ui, it, 1280)) }
+        assertFalse(SensitiveApps.isSystemPanel("com.android.chrome", 1280, 1280))
+    }
+
+    @Test
     fun laCasseNeContournePasLeBlocage() {
         assertTrue(blocked("Com.WhatsApp"))
     }
