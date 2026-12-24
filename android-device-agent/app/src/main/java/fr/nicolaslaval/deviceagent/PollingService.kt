@@ -3,6 +3,7 @@ package fr.nicolaslaval.deviceagent
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -10,6 +11,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,6 +36,8 @@ class PollingService : Service() {
     companion object {
         private const val CHANNEL_ID = "device_agent_polling"
         private const val NOTIF_ID = 1
+        private const val ACTION_CUT = "fr.nicolaslaval.deviceagent.CUT"
+        private const val HTTP_UNAUTHORIZED = 401
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, PollingService::class.java))
@@ -54,6 +58,10 @@ class PollingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CUT) {
+            cutFromNotification()
+            return START_NOT_STICKY
+        }
         startPollingLoop()
         return START_STICKY
     }
@@ -66,18 +74,42 @@ class PollingService : Service() {
         super.onDestroy()
     }
 
+    private fun prefs() = getSharedPreferences("device_agent_prefs", Context.MODE_PRIVATE)
+
+    /** Fin de session, quelle qu'en soit la cause : plus de commandes, plus de capture. */
+    private fun endSession() {
+        prefs().edit().remove("session_token").apply()
+        ScreenCaptureService.stop(this)
+        stopSelf()
+    }
+
+    /** Bouton « Couper » : l'arret local est immediat, le relais est prevenu ensuite si possible. */
+    private fun cutFromNotification() {
+        val token = prefs().getString("session_token", null)
+        val serverUrl = prefs().getString("server_url", null)
+        pollingJob?.cancel()
+        prefs().edit().remove("session_token").apply()
+        ScreenCaptureService.stop(this)
+        scope.launch {
+            try {
+                if (token != null && !serverUrl.isNullOrBlank()) RelayClient(serverUrl).disconnect(token)
+            } catch (_: Exception) {
+                // La session expire seule cote relais.
+            }
+            stopSelf()
+        }
+    }
+
     private fun startPollingLoop() {
         if (pollingJob?.isActive == true) return
         pollingJob = scope.launch {
-            val prefs = getSharedPreferences("device_agent_prefs", Context.MODE_PRIVATE)
-            val keyManager = DeviceKeyManager(prefs)
+            val prefs = prefs()
             val serverUrl = prefs.getString("server_url", null)
             if (serverUrl.isNullOrBlank()) {
                 stopSelf()
                 return@launch
             }
             val client = RelayClient(serverUrl)
-            val deviceId = keyManager.deviceId
 
             while (isActive) {
                 val sessionToken = prefs.getString("session_token", null)
@@ -86,7 +118,7 @@ class PollingService : Service() {
                     return@launch
                 }
                 try {
-                    val response = client.pollCommands(deviceId)
+                    val response = client.pollCommands(sessionToken)
                     // org.json.optString retourne parfois litteralement "null" (texte) quand
                     // le champ JSON existe avec une valeur null -- exclusion explicite.
                     val clientName = response.optString("client_name", "")
@@ -102,11 +134,24 @@ class PollingService : Service() {
                             val params = cmd.optJSONObject("params") ?: JSONObject()
                             val result = if (type == "capture_screen") {
                                 val screenService = ScreenCaptureService.instance
-                                if (screenService == null) {
+                                val control = ControlService.instance
+                                val refusal = if (control == null) {
+                                    JSONObject().put("ok", false).put("error", "AccessibilityService non actif")
+                                } else {
+                                    control.sensitiveScreenError()
+                                }
+                                if (refusal != null) {
+                                    // Sans le service d'accessibilite on ne sait pas quelle app est
+                                    // affichee : pas d'image plutot qu'une image au hasard.
+                                    refusal
+                                } else if (screenService == null) {
                                     JSONObject().put("ok", false).put("error", "Capture d'ecran non armee — bouton 'Armer la capture d'ecran' dans l'app")
                                 } else {
                                     val jpeg = screenService.captureJpeg()
-                                    if (jpeg == null) {
+                                    val changed = control?.sensitiveScreenError()
+                                    if (changed != null) {
+                                        changed
+                                    } else if (jpeg == null) {
                                         JSONObject().put("ok", false).put("error", "Capture indisponible pour le moment")
                                     } else {
                                         JSONObject()
@@ -122,9 +167,18 @@ class PollingService : Service() {
                                     JSONObject().put("ok", false).put("error", "AccessibilityService non actif")
                                 }
                             }
-                            client.submitResult(commandId, result)
+                            client.submitResult(sessionToken, commandId, result)
                         }
                     }
+                } catch (e: RelayException) {
+                    if (e.httpCode == HTTP_UNAUTHORIZED) {
+                        // Session expiree (30 min) ou fermee : seul un appui sur
+                        // « Connecter », sur le telephone, en ouvre une autre.
+                        endSession()
+                        return@launch
+                    }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {
                     // best-effort : erreur reseau ponctuelle, la boucle continue
                 }
@@ -143,11 +197,17 @@ class PollingService : Service() {
     }
 
     private fun buildNotification(): Notification {
+        val cut = PendingIntent.getService(
+            this, 0,
+            Intent(this, PollingService::class.java).setAction(ACTION_CUT),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("device-agent")
             .setContentText("Connecte — pret a recevoir des commandes")
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setOngoing(true)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Couper", cut)
             .build()
     }
 }

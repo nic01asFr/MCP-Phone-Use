@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
+import android.hardware.HardwareBuffer
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
@@ -153,7 +154,15 @@ class ScreenCaptureService : Service() {
         val height = metrics.heightPixels
         val density = metrics.densityDpi
 
-        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+        // Sans indicateurs d'usage, certains MIUI recents n'ecrivent jamais dans la surface.
+        val reader = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ImageReader.newInstance(
+                width, height, PixelFormat.RGBA_8888, 2,
+                HardwareBuffer.USAGE_CPU_READ_OFTEN or HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE
+            )
+        } else {
+            ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+        }
         imageReader = reader
 
         virtualDisplay = projection.createVirtualDisplay(

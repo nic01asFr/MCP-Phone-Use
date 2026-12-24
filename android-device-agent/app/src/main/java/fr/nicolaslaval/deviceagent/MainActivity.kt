@@ -313,10 +313,17 @@ class MainActivity : AppCompatActivity() {
                 prefs.edit().putString("session_token", token).apply()
                 refreshHeroUi()
                 PollingService.start(this@MainActivity)
+            } catch (e: RelayException) {
+                if (e.httpCode == 404) {
+                    // Le relais ne connait plus cette cle (redemarrage, autre appareil appaire).
+                    prefs.edit().putBoolean("enrolled", false).apply()
+                    refreshHeroUi()
+                    heroSubText.text = "appareil inconnu du relais — nouveau code nécessaire"
+                } else {
+                    heroSubText.text = "connexion refusée (${e.httpCode}) — ● appuie pour réessayer"
+                }
             } catch (e: Exception) {
-                heroSubText.text = "échec connexion — réenrôlement probablement nécessaire"
-                prefs.edit().putBoolean("enrolled", false).apply()
-                enrollCard.visibility = android.view.View.VISIBLE
+                heroSubText.text = "relais injoignable — ● appuie pour réessayer"
             }
         }
     }
@@ -325,6 +332,7 @@ class MainActivity : AppCompatActivity() {
         val token = prefs.getString("session_token", null) ?: return
         prefs.edit().remove("session_token").apply()
         PollingService.stop(this)
+        ScreenCaptureService.stop(this)
         refreshHeroUi()
         lifecycleScope.launch {
             try {
@@ -345,6 +353,7 @@ class MainActivity : AppCompatActivity() {
                     .putBoolean("enrolled", false)
                     .apply()
                 PollingService.stop(this)
+                ScreenCaptureService.stop(this)
                 refreshHeroUi()
                 lifecycleScope.launch {
                     try {

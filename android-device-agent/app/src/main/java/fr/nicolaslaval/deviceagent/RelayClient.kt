@@ -17,11 +17,12 @@ class RelayClient(private val baseUrl: String) {
 
     private val jsonMedia = "application/json".toMediaType()
 
-    private fun post(path: String, body: JSONObject): JSONObject {
-        val request = Request.Builder()
+    private fun post(path: String, body: JSONObject, sessionToken: String? = null): JSONObject {
+        val builder = Request.Builder()
             .url(baseUrl.trimEnd('/') + path)
             .post(body.toString().toRequestBody(jsonMedia))
-            .build()
+        if (sessionToken != null) builder.header("Authorization", "Bearer $sessionToken")
+        val request = builder.build()
         http.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
@@ -65,14 +66,15 @@ class RelayClient(private val baseUrl: String) {
         post("/device/revoke", JSONObject().put("session_token", sessionToken))
     }
 
-    fun pollCommands(deviceId: String): JSONObject {
-        return post("/device/commands/poll", JSONObject().put("device_id", deviceId))
-    }
+    /** Le relais n'accepte ces deux appels qu'avec la session ouverte par la cle du telephone. */
+    fun pollCommands(sessionToken: String): JSONObject =
+        post("/device/commands/poll", JSONObject(), sessionToken)
 
-    fun submitResult(commandId: String, result: JSONObject) {
+    fun submitResult(sessionToken: String, commandId: String, result: JSONObject) {
         post(
             "/device/commands/result",
-            JSONObject().put("command_id", commandId).put("result", result)
+            JSONObject().put("command_id", commandId).put("result", result),
+            sessionToken
         )
     }
 }

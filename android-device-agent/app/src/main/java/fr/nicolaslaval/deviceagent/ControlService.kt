@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.coroutines.resume
@@ -44,6 +45,9 @@ class ControlService : AccessibilityService() {
 
     /** Point d'entree unique appele par MainActivity pour executer une commande recue du relais. */
     suspend fun execute(type: String, params: JSONObject): JSONObject {
+        // Retour, accueil et ouverture d'une autre app restent possibles : ils
+        // servent a quitter un ecran protege, sans rien en lire.
+        if (type != "key" && type != "launch_app") sensitiveScreenError()?.let { return it }
         return when (type) {
             "dump_ui" -> dumpUi()
             "tap" -> tap(params.getInt("x"), params.getInt("y"))
@@ -57,6 +61,18 @@ class ControlService : AccessibilityService() {
             else -> JSONObject().put("ok", false).put("error", "type de commande inconnu: $type")
         }
     }
+
+    /** L'erreur a rendre si une app protegee est visible, meme en ecran scinde ; sinon null. */
+    fun sensitiveScreenError(): JSONObject? {
+        val visible = windows.orEmpty()
+            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            .map { it.root?.packageName?.toString() }
+            .ifEmpty { listOf(rootInActiveWindow?.packageName?.toString()) }
+        return if (visible.any { SensitiveApps.isBlocked(it, packageName) }) refusal() else null
+    }
+
+    private fun refusal(): JSONObject = JSONObject().put("ok", false)
+        .put("error", "Ecran protege (banque, messages, mots de passe, reglages) : ni lecture ni action.")
 
     private fun dumpUi(): JSONObject {
         // Lit TOUTES les fenetres visibles (utile en ecran scinde : deux apps ont
@@ -91,7 +107,8 @@ class ControlService : AccessibilityService() {
         if (depth > maxDepth || out.length() >= maxNodes) return
         val bounds = android.graphics.Rect()
         node.getBoundsInScreen(bounds)
-        val text = node.text?.toString() ?: node.contentDescription?.toString()
+        val text = if (node.isPassword) "[mot de passe masque]"
+            else node.text?.toString() ?: node.contentDescription?.toString()
         if (!text.isNullOrBlank() || node.isClickable || node.isEditable) {
             out.put(
                 JSONObject()
@@ -149,11 +166,14 @@ class ControlService : AccessibilityService() {
     private fun typeText(text: String): JSONObject {
         val focused = findFocusedEditable(rootInActiveWindow)
             ?: return JSONObject().put("ok", false).put("error", "aucun champ de texte actif")
+        if (focused.isPassword) {
+            return JSONObject().put("ok", false).put("error", "champ mot de passe : a remplir sur le telephone")
+        }
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
         val ok = focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        return JSONObject().put("ok", ok).put("action", "type_text").put("text", text)
+        return JSONObject().put("ok", ok).put("action", "type_text")
     }
 
     private fun findFocusedEditable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
@@ -173,10 +193,6 @@ class ControlService : AccessibilityService() {
             "back" -> GLOBAL_ACTION_BACK
             "home" -> GLOBAL_ACTION_HOME
             "recents" -> GLOBAL_ACTION_RECENTS
-            // Deprecie par Google depuis la refonte multi-fenetres (Android 12+) —
-            // comportement variable selon version/OEM, teste plutot que suppose fiable.
-            "split_screen" -> GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN
-            "notifications" -> GLOBAL_ACTION_NOTIFICATIONS
             else -> return JSONObject().put("ok", false).put("error", "touche inconnue: $key")
         }
         val ok = performGlobalAction(globalAction)
@@ -185,6 +201,7 @@ class ControlService : AccessibilityService() {
 
     private fun launchApp(packageName: String): JSONObject {
         if (packageName.isBlank()) return JSONObject().put("ok", false).put("error", "package manquant")
+        if (SensitiveApps.isBlocked(packageName, this.packageName)) return refusal()
         val intent = packageManager.getLaunchIntentForPackage(packageName)
             ?: return JSONObject().put("ok", false).put("error", "app introuvable: $packageName")
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

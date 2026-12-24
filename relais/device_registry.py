@@ -59,7 +59,11 @@ class DeviceRegistry:
                 return False
         except Exception:
             return False
-        self.devices[device_id] = public_key_der
+        # Mono-appareil : l'ancien perd sa cle et sa session, il ne peut plus
+        # reprendre la main sans un nouveau code.
+        self.devices = {device_id: public_key_der}
+        self.sessions.clear()
+        self.challenges.clear()
         del self.enrollment_codes[enrollment_code]  # usage unique
         return True
 
@@ -67,8 +71,10 @@ class DeviceRegistry:
     def create_challenge(self, device_id: str) -> str | None:
         if device_id not in self.devices:
             return None
+        now = time.time()
+        self.challenges = {n: c for n, c in self.challenges.items() if c[1] > now}
         nonce = secrets.token_urlsafe(24)
-        self.challenges[nonce] = (device_id, time.time() + CHALLENGE_TTL_SECONDS)
+        self.challenges[nonce] = (device_id, now + CHALLENGE_TTL_SECONDS)
         return nonce
 
     def verify_and_create_session(self, device_id: str, nonce: str, signature_b64: str) -> str | None:
@@ -98,6 +104,14 @@ class DeviceRegistry:
         token = secrets.token_urlsafe(32)
         self.sessions[token] = DeviceSession(device_id=device_id, expires_at=time.time() + DEVICE_SESSION_TTL_SECONDS)
         return token
+
+    def session_for(self, session_token: str) -> DeviceSession | None:
+        """La session de ce jeton, si elle est encore valable."""
+        session = self.sessions.get(session_token)
+        if session is None or session.expires_at < time.time():
+            self.sessions.pop(session_token, None)
+            return None
+        return session
 
     def disconnect(self, session_token: str) -> None:
         """Ferme la session, mais laisse la cle de l'appareil enregistree --

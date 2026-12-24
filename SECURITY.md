@@ -10,6 +10,16 @@ This document honestly describes MCP Phone Use's security model — what's teste
 
 **After enrollment, no shared secret is ever retransmitted.** The server only knows the device's *public* key; every connection proves possession of the private key (stored in the Android Keystore, non-exportable) by signing a single-use nonce.
 
+**Every phone exchange is authenticated.** Reading commands and returning a result both require the session opened by the phone's key. It lasts 30 minutes at most, and only a tap on "Connect", on the phone, opens another one. The "Cut" button in the notification ends it immediately.
+
+**A command never runs late**: it disappears when the tool that issued it stops waiting, or when the session ends.
+
+**Protected screens on the phone**: no reading, no image and no gesture while a bank, a messaging app, a password manager, the settings or this app itself is visible. The Android app enforces this, so it holds even if the relay is compromised. Password fields are masked and cannot be filled remotely.
+
+**Explicit sign-in**: the page names the client and the service that will receive access; only the services in `DEVICE_AGENT_REDIRECT_HOSTS` are accepted. Replaying a refresh token cuts every access issued from the same sign-in.
+
+**A log without content**: the action, the client and the outcome, never the typed text or the screen.
+
 **Sensitive comparisons run in constant time** (password) — no information leak through response-time measurement.
 
 ## What has been actively tested, not just assumed
@@ -24,7 +34,10 @@ This document honestly describes MCP Phone Use's security model — what's teste
 
 - **Single-user design**: one account, no multi-factor authentication. Suited to a personal, self-hosted use, not to a service shared between several people as-is.
 - **No persistence**: state (enrolled devices, sessions) lives in memory — restarting the relay wipes everything. Trade-off: this also acts, de facto, as a full revocation mechanism in case of doubt.
-- **A newly enrolled device silently replaces the previous one**, with no notification or dedicated log for now.
+- **A newly enrolled device replaces the previous one**: the old key and session are removed, and the relay logs it. No notification is sent.
+- **The list of protected screens is not exhaustive**: it relies on app names. An unknown bank, or a message shown as a notification over an ordinary app, remains visible.
+- **A website opened in the browser is not protected**, even a bank's.
+- **The relay sees what passes through it**: encrypted with HTTPS on the network, not end to end. Nothing is written to disk.
 - **App signing**: distributed APKs are debug-signed. A production signature is the responsibility of whoever deploys their own instance (see `CONTRIBUTING.md`).
 
 ## Reporting a vulnerability

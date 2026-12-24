@@ -39,6 +39,13 @@ spec:
               value: {{ .Values.app.port | quote }}
             - name: DEVICE_AGENT_SERVER_URL
               value: "https://{{ .Values.app.host }}"
+            {{- if .Values.ingress.enabled }}
+            # L'ingress ecrit X-Forwarded-For : le blocage vise le visiteur, pas l'ingress.
+            - name: DEVICE_AGENT_TRUST_PROXY
+              value: "1"
+            {{- end }}
+            - name: DEVICE_AGENT_REDIRECT_HOSTS
+              value: {{ .Values.app.redirectHosts | quote }}
             - name: DEVICE_AGENT_USERNAME
               valueFrom:
                 secretKeyRef:

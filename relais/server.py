@@ -10,22 +10,24 @@ Lancement local :
     python server.py
 """
 
+import json
 import logging
 import os
 import time
 
 from pydantic import AnyHttpUrl
+from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import Response
 
-from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions
+from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions, RevocationOptions
 from mcp.server.fastmcp import FastMCP, Image
 from mcp.types import Icon
 from mcp.server.fastmcp import Context
 from mcp.server.auth.middleware.auth_context import get_access_token
 
 from auth_provider import DeviceAgentAuthSettings, SingleUserOAuthProvider
-from device_registry import DeviceRegistry
+from device_registry import DeviceRegistry, DeviceSession
 from command_bus import CommandBus
 from rate_limiter import RateLimiter
 
@@ -33,15 +35,59 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("device-agent")
 
 
-async def _safe_json(request: Request) -> dict | None:
+MAX_BODY_BYTES = 16 * 1024
+MAX_RESULT_BYTES = 8 * 1024 * 1024  # une capture d'ecran en base64
+
+
+async def _safe_json(request: Request, limit: int = MAX_BODY_BYTES, text_only: bool = True) -> dict | None:
     """Parse le corps JSON sans jamais laisser une entree malformee remonter
     en 500/502 non gere -- retourne None si invalide, a l'appelant de repondre
-    proprement en 400."""
+    proprement en 400. Un corps trop gros est coupe en cours de lecture (413).
+    Sauf pour les resultats de commande, toutes les valeurs attendues sont du texte."""
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > limit:
+            raise HTTPException(413, "Corps trop volumineux")
     try:
-        data = await request.json()
-        return data if isinstance(data, dict) else None
-    except Exception:
+        data = json.loads(body)
+        if not isinstance(data, dict) or (text_only and not all(isinstance(v, str) for v in data.values())):
+            return None
+        return data
+    except (ValueError, RecursionError):
         return None
+
+
+def client_ip(request: Request) -> str:
+    """Adresse a qui imputer un echec. Derriere un proxy declare, c'est le dernier
+    element de X-Forwarded-For : lui seul est ecrit par notre proxy."""
+    if TRUST_PROXY:
+        forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+        if forwarded:
+            return forwarded
+    return request.client.host if request.client else "unknown"
+
+
+def _blocked(limiter: RateLimiter, ip: str) -> Response | None:
+    from starlette.responses import JSONResponse
+
+    if not limiter.is_blocked(ip):
+        return None
+    retry_after = limiter.retry_after_seconds(ip)
+    return JSONResponse(
+        {"error": f"trop de tentatives, reessaie dans {retry_after}s"},
+        status_code=429,
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
+def _device_session(request: Request) -> DeviceSession:
+    """La session du telephone qui appelle, ou 401. Verifiee avant de lire le corps."""
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    session = device_registry.session_for(token) if scheme.lower() == "bearer" else None
+    if session is None:
+        raise HTTPException(401, "Session du telephone absente ou expiree")
+    return session
 
 
 # Dernier client MCP connu ayant agi sur chaque appareil (affiche cote app,
@@ -51,12 +97,18 @@ last_client_names: dict[str, str] = {}
 SERVER_URL = os.environ.get("DEVICE_AGENT_SERVER_URL", "http://localhost:8000")
 HOST = os.environ.get("DEVICE_AGENT_HOST", "0.0.0.0")
 PORT = int(os.environ.get("DEVICE_AGENT_PORT", "8000"))
+# A n'activer que derriere un proxy qui ecrit lui-meme X-Forwarded-For.
+TRUST_PROXY = os.environ.get("DEVICE_AGENT_TRUST_PROXY", "") == "1"
 
 auth_settings = DeviceAgentAuthSettings()
 
 device_registry = DeviceRegistry()
 command_bus = CommandBus()
-rate_limiter = RateLimiter(max_attempts=5, window_seconds=900)
+# Un compteur par porte : reussir l'une n'efface pas les echecs d'une autre.
+login_limiter = RateLimiter(max_attempts=5, window_seconds=900)
+enroll_limiter = RateLimiter(max_attempts=5, window_seconds=900)
+session_limiter = RateLimiter(max_attempts=5, window_seconds=900)
+crash_limiter = RateLimiter(max_attempts=5, window_seconds=900)
 
 oauth_provider = SingleUserOAuthProvider(
     settings=auth_settings,
@@ -80,6 +132,7 @@ mcp = FastMCP(
             valid_scopes=[auth_settings.mcp_scope],
             default_scopes=[auth_settings.mcp_scope],
         ),
+        revocation_options=RevocationOptions(enabled=True),
         required_scopes=[auth_settings.mcp_scope],
         resource_server_url=AnyHttpUrl(SERVER_URL),
     ),
@@ -100,22 +153,15 @@ async def login_page(request: Request) -> Response:
 
 @mcp.custom_route("/login/callback", methods=["POST"])
 async def login_callback(request: Request) -> Response:
-    from starlette.responses import PlainTextResponse
-
-    ip = request.client.host if request.client else "unknown"
-    if rate_limiter.is_blocked(ip):
-        retry_after = rate_limiter.retry_after_seconds(ip)
-        return PlainTextResponse(
-            f"Trop de tentatives. Reessaie dans {retry_after}s.",
-            status_code=429,
-            headers={"Retry-After": str(retry_after)},
-        )
+    ip = client_ip(request)
+    if blocked := _blocked(login_limiter, ip):
+        return blocked
     try:
         result = await oauth_provider.handle_login_callback(request)
     except Exception:
-        rate_limiter.record_failure(ip)
+        login_limiter.record_failure(ip)
         raise
-    rate_limiter.record_success(ip)
+    login_limiter.record_success(ip)
     return result
 
 
@@ -153,14 +199,9 @@ async def healthz(request: Request) -> Response:
 async def device_enroll(request: Request) -> Response:
     from starlette.responses import JSONResponse
 
-    ip = request.client.host if request.client else "unknown"
-    if rate_limiter.is_blocked(ip):
-        retry_after = rate_limiter.retry_after_seconds(ip)
-        return JSONResponse(
-            {"error": f"trop de tentatives, reessaie dans {retry_after}s"},
-            status_code=429,
-            headers={"Retry-After": str(retry_after)},
-        )
+    ip = client_ip(request)
+    if blocked := _blocked(enroll_limiter, ip):
+        return blocked
     body = await _safe_json(request)
     if body is None:
         from starlette.responses import JSONResponse as _JR
@@ -172,9 +213,11 @@ async def device_enroll(request: Request) -> Response:
         return JSONResponse({"error": "champs manquants"}, status_code=400)
     ok = device_registry.complete_enrollment(code, device_id, public_key)
     if not ok:
-        rate_limiter.record_failure(ip)
+        enroll_limiter.record_failure(ip)
         return JSONResponse({"error": "code invalide, expire, ou cle publique invalide"}, status_code=400)
-    rate_limiter.record_success(ip)
+    enroll_limiter.record_success(ip)
+    command_bus.clear()
+    logger.warning("Nouvel appareil appaire, le precedent est retire : %r", str(device_id)[:200])
     return JSONResponse({"ok": True})
 
 
@@ -197,6 +240,9 @@ async def device_challenge(request: Request) -> Response:
 async def device_session(request: Request) -> Response:
     from starlette.responses import JSONResponse
 
+    ip = client_ip(request)
+    if blocked := _blocked(session_limiter, ip):
+        return blocked
     body = await _safe_json(request)
     if body is None:
         from starlette.responses import JSONResponse as _JR
@@ -208,7 +254,10 @@ async def device_session(request: Request) -> Response:
         return JSONResponse({"error": "champs manquants"}, status_code=400)
     token = device_registry.verify_and_create_session(device_id, nonce, signature)
     if not token:
+        session_limiter.record_failure(ip)
         return JSONResponse({"error": "signature invalide ou challenge expire"}, status_code=401)
+    session_limiter.record_success(ip)
+    command_bus.clear()
     return JSONResponse({"session_token": token, "expires_in": 1800})
 
 
@@ -223,8 +272,9 @@ async def device_disconnect(request: Request) -> Response:
         from starlette.responses import JSONResponse as _JR
         return _JR({"error": "JSON invalide"}, status_code=400)
     token = body.get("session_token")
-    if token:
+    if token and device_registry.session_for(token):
         device_registry.disconnect(token)
+        command_bus.clear()
     return JSONResponse({"ok": True})
 
 
@@ -242,6 +292,8 @@ async def device_revoke(request: Request) -> Response:
     revoked = False
     if token:
         revoked = device_registry.revoke(token)
+    if revoked:
+        command_bus.clear()
     return JSONResponse({"ok": True, "revoked": revoked})
 
 
@@ -251,16 +303,9 @@ async def device_revoke(request: Request) -> Response:
 async def device_commands_poll(request: Request) -> Response:
     from starlette.responses import JSONResponse
 
-    body = await _safe_json(request)
-    if body is None:
-        from starlette.responses import JSONResponse as _JR
-        return _JR({"error": "JSON invalide"}, status_code=400)
-    device_id = body.get("device_id")
-    if not device_id:
-        return JSONResponse({"error": "device_id manquant"}, status_code=400)
-    commands = command_bus.poll_and_clear(device_id)
+    device_id = _device_session(request).device_id
     return JSONResponse({
-        "commands": commands,
+        "commands": command_bus.poll_and_clear(device_id),
         "client_name": last_client_names.get(device_id),
     })
 
@@ -269,17 +314,15 @@ async def device_commands_poll(request: Request) -> Response:
 async def device_commands_result(request: Request) -> Response:
     from starlette.responses import JSONResponse
 
-    body = await _safe_json(request)
+    device_id = _device_session(request).device_id
+    body = await _safe_json(request, MAX_RESULT_BYTES, text_only=False)
     if body is None:
-        from starlette.responses import JSONResponse as _JR
-        return _JR({"error": "JSON invalide"}, status_code=400)
+        return JSONResponse({"error": "JSON invalide"}, status_code=400)
     command_id = body.get("command_id")
     result = body.get("result")
-    if not command_id or result is None:
+    if not isinstance(command_id, str) or not isinstance(result, dict):
         return JSONResponse({"error": "command_id ou result manquant"}, status_code=400)
-    ok = command_bus.submit_result(command_id, result)
-    return JSONResponse({"ok": ok})
-
+    return JSONResponse({"ok": command_bus.submit_result(device_id, command_id, result)})
 
 
 @mcp.custom_route("/downloads/{filename}", methods=["GET", "HEAD"])
@@ -311,16 +354,20 @@ async def download_file(request: Request) -> Response:
 async def device_crash(request: Request) -> Response:
     from starlette.responses import JSONResponse
 
-    body = await _safe_json(request)
+    ip = client_ip(request)
+    if blocked := _blocked(crash_limiter, ip):
+        return blocked
+    crash_limiter.record_failure(ip)
+    body = await _safe_json(request, 256 * 1024)
     if body is None:
         from starlette.responses import JSONResponse as _JR
         return _JR({"error": "JSON invalide"}, status_code=400)
     device_id = str(body.get("device_id", "inconnu"))[:200]
-    # Plafond de taille -- endpoint non authentifie par design (un crash peut
-    # survenir avant tout enrolement), sinon un corps illimite pourrait remplir
-    # les journaux ou causer un pic memoire repete sans aucune limite de debit ici.
+    # Endpoint non authentifie par design (une panne peut survenir avant tout
+    # appairage) : debit et taille limites, et %r pour qu'un saut de ligne recu ne
+    # puisse pas imiter une ligne du journal.
     stack_trace = str(body.get("stack_trace", ""))[:10_000]
-    logger.error(f"=== CRASH REPORT ({device_id}) ===\n{stack_trace}\n=== FIN CRASH REPORT ===")
+    logger.error("Rapport de panne de %r : %r", device_id, stack_trace)
     return JSONResponse({"ok": True})
 
 # --- Outils --------------------------------------------------------------
@@ -382,8 +429,14 @@ async def _require_connected_device(ctx: Context | None = None) -> tuple[str | N
         if access_token:
             client_info = oauth_provider.clients.get(access_token.client_id)
             if client_info and client_info.client_name:
-                last_client_names[session.device_id] = client_info.client_name
+                last_client_names[session.device_id] = client_info.client_name[:80]
     return session.device_id, None
+
+
+def _log_action(device_id: str, action: str, result: dict | None) -> None:
+    """Qui a fait quoi, jamais le contenu : ni texte saisi, ni coordonnees, ni ecran."""
+    outcome = "sans reponse" if result is None else "ok" if result.get("ok") else "refus ou echec"
+    logger.info("Action %s demandee par %r : %s", action, last_client_names.get(device_id, "inconnu"), outcome)
 
 
 @mcp.tool()
@@ -400,6 +453,7 @@ async def get_ui_tree(ctx: Context) -> dict:
         return error
     command_id = command_bus.queue_command(device_id, "dump_ui", {})
     result = await command_bus.wait_for_result(command_id, timeout=8.0)
+    _log_action(device_id, "get_ui_tree", result)
     if result is None:
         return {"error": "Timeout — l'appareil n'a pas repondu a temps (verifier qu'il est bien connecte)."}
     return result
@@ -428,9 +482,13 @@ async def device_action(ctx: Context, action: str, x: int | None = None, y: int 
     if action not in valid_actions:
         return {"error": f"action invalide, attendu l'un de {sorted(valid_actions)}"}
 
+    if action == "key" and key not in {"back", "home", "recents"}:
+        return {"error": "key invalide, attendu 'back', 'home' ou 'recents'"}
+
     params = {"x": x, "y": y, "x2": x2, "y2": y2, "text": text, "key": key, "package": package}
     command_id = command_bus.queue_command(device_id, action, params)
     result = await command_bus.wait_for_result(command_id, timeout=8.0)
+    _log_action(device_id, action, result)
     if result is None:
         return {"error": "Timeout — l'appareil n'a pas repondu a temps."}
     return result
@@ -453,6 +511,7 @@ async def get_screen(ctx: Context):
         return error
     command_id = command_bus.queue_command(device_id, "capture_screen", {})
     result = await command_bus.wait_for_result(command_id, timeout=10.0)
+    _log_action(device_id, "get_screen", result)
     if result is None:
         return {"error": "Timeout — l'appareil n'a pas repondu a temps."}
     if not result.get("ok"):

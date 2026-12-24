@@ -7,10 +7,12 @@ d'environnement, pas de credentials par defaut affiches dans le formulaire.
 Ne PAS reutiliser tel quel pour un service multi-utilisateurs.
 """
 
+import html
 import os
 import secrets
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
 from pydantic import AnyHttpUrl
 from starlette.exceptions import HTTPException
@@ -21,15 +23,26 @@ from mcp.server.auth.provider import (
     AccessToken,
     AuthorizationCode,
     AuthorizationParams,
+    AuthorizeError,
     OAuthAuthorizationServerProvider,
     RefreshToken,
+    RegistrationError,
     construct_redirect_uri,
 )
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 
 ACCESS_TOKEN_TTL_SECONDS = 3600  # 1h — session de dev active, pas d'acces permanent
-REFRESH_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 30  # 30 jours, avec rotation a chaque usage
+REFRESH_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7  # 7 jours, avec rotation a chaque usage
 AUTH_CODE_TTL_SECONDS = 300
+LOGIN_REQUEST_TTL_SECONDS = 600
+MAX_CLIENTS = 200
+DEFAULT_REDIRECT_HOSTS = "claude.ai,claude.com"
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def _same_text(a: str, b: str) -> bool:
+    """Comparaison a temps constant ; en octets, car compare_digest refuse les accents."""
+    return secrets.compare_digest(a.encode(), b.encode())
 
 
 class DeviceAgentAuthSettings:
@@ -46,14 +59,19 @@ class DeviceAgentAuthSettings:
         self.username = username
         self.password = password
         self.mcp_scope = "device-control"
+        # Seuls ces services peuvent recevoir un acces : sans cette liste, un lien
+        # piege ferait envoyer le code d'autorisation a n'importe quel site.
+        hosts = os.environ.get("DEVICE_AGENT_REDIRECT_HOSTS") or DEFAULT_REDIRECT_HOSTS
+        self.redirect_hosts = {h.strip().lower() for h in hosts.split(",") if h.strip()}
 
 
 class SingleUserOAuthProvider(OAuthAuthorizationServerProvider[AuthorizationCode, RefreshToken, AccessToken]):
     """Authorization Server mono-utilisateur pour device-agent.
 
     Un seul compte autorise. Authorization Code + PKCE (RFC 7636), audience
-    binding RFC 8707 (`resource`). Pas de refresh token dans cette version —
-    une session expiree se re-authentifie (acceptable pour un usage dev ponctuel).
+    binding RFC 8707 (`resource`). Les jetons issus d'une meme connexion forment
+    une famille : revoquer l'un, ou rejouer un jeton de renouvellement deja
+    utilise, coupe toute la famille.
     """
 
     def __init__(self, settings: DeviceAgentAuthSettings, auth_callback_url: str, server_url: str):
@@ -65,7 +83,68 @@ class SingleUserOAuthProvider(OAuthAuthorizationServerProvider[AuthorizationCode
         self.auth_codes: dict[str, AuthorizationCode] = {}
         self.tokens: dict[str, AccessToken] = {}
         self.refresh_tokens: dict[str, RefreshToken] = {}
-        self.state_mapping: dict[str, dict[str, Any]] = {}
+        self.state_mapping: dict[str, dict[str, Any]] = {}  # identifiant interne -> demande de connexion
+        self.families: dict[str, str] = {}                   # jeton ou code -> famille
+        self.spent_refresh_tokens: dict[str, float] = {}     # jeton deja utilise -> expiration
+
+    # --- Familles de jetons -------------------------------------------------
+    def _revoke_family(self, token: str) -> None:
+        family = self.families.get(token)
+        if family is None:
+            return
+        for member in [t for t, f in self.families.items() if f == family]:
+            del self.families[member]
+            self.tokens.pop(member, None)
+            self.refresh_tokens.pop(member, None)
+            self.spent_refresh_tokens.pop(member, None)
+
+    def _purge_expired(self) -> None:
+        now = time.time()
+        self.state_mapping = {k: d for k, d in self.state_mapping.items() if d["expires_at"] > now}
+        self.auth_codes = {k: c for k, c in self.auth_codes.items() if c.expires_at > now}
+        self.tokens = {k: t for k, t in self.tokens.items() if (t.expires_at or now + 1) > now}
+        self.refresh_tokens = {k: t for k, t in self.refresh_tokens.items() if (t.expires_at or now + 1) > now}
+        self.spent_refresh_tokens = {k: e for k, e in self.spent_refresh_tokens.items() if e > now}
+        alive = self.tokens.keys() | self.refresh_tokens.keys() | self.spent_refresh_tokens.keys()
+        self.families = {k: f for k, f in self.families.items() if k in alive}
+
+    def _issue_tokens(self, client_id: str, scopes: list[str], resource: str | None,
+                      subject: str | None, family: str) -> OAuthToken:
+        self._purge_expired()
+        now = int(time.time())
+        access, refresh = f"dvc_{secrets.token_hex(32)}", f"dvcr_{secrets.token_hex(32)}"
+        self.tokens[access] = AccessToken(
+            token=access, client_id=client_id, scopes=scopes,
+            expires_at=now + ACCESS_TOKEN_TTL_SECONDS, resource=resource, subject=subject,
+        )
+        self.refresh_tokens[refresh] = RefreshToken(
+            token=refresh, client_id=client_id, scopes=scopes,
+            expires_at=now + REFRESH_TOKEN_TTL_SECONDS, resource=resource, subject=subject,
+        )
+        self.families[access] = self.families[refresh] = family
+        return OAuthToken(
+            access_token=access, token_type="Bearer", expires_in=ACCESS_TOKEN_TTL_SECONDS,
+            scope=" ".join(scopes), refresh_token=refresh,
+        )
+
+    # --- Clients ------------------------------------------------------------
+    def _redirect_allowed(self, uri: str) -> bool:
+        parts = urlsplit(uri)
+        if parts.username is not None or parts.password is not None:
+            return False
+        host = (parts.hostname or "").lower()
+        if host in LOOPBACK_HOSTS:
+            return parts.scheme in {"http", "https"}
+        return parts.scheme == "https" and host in self.settings.redirect_hosts
+
+    def _make_room_for_client(self) -> None:
+        if len(self.clients) < MAX_CLIENTS:
+            return
+        self._purge_expired()
+        in_use = {t.client_id for t in self.refresh_tokens.values()}
+        # Le plus ancien sans acces d'abord (un dict garde l'ordre d'insertion).
+        victim = next((c for c in self.clients if c not in in_use), next(iter(self.clients)))
+        del self.clients[victim]
 
     async def get_client(self, client_id: str) -> OAuthClientInformationFull | None:
         return self.clients.get(client_id)
@@ -79,29 +158,56 @@ class SingleUserOAuthProvider(OAuthAuthorizationServerProvider[AuthorizationCode
         now = time.time()
         self._registration_timestamps = [t for t in self._registration_timestamps if now - t < 60]
         if len(self._registration_timestamps) >= 30:
-            from mcp.server.auth.provider import RegistrationError
             raise RegistrationError(
                 error="invalid_client_metadata",
                 error_description="Trop d'enregistrements de client recents, reessaie plus tard.",
             )
         self._registration_timestamps.append(now)
+        if not client_info.redirect_uris or not all(
+            self._redirect_allowed(str(uri)) for uri in client_info.redirect_uris
+        ):
+            raise RegistrationError(
+                error="invalid_redirect_uri",
+                error_description="Adresse de retour non autorisee (voir DEVICE_AGENT_REDIRECT_HOSTS).",
+            )
+        self._make_room_for_client()
         self.clients[client_info.client_id] = client_info
 
     async def authorize(self, client: OAuthClientInformationFull, params: AuthorizationParams) -> str:
-        state = params.state or secrets.token_hex(16)
-        self.state_mapping[state] = {
+        server = self.server_url.rstrip("/")
+        if params.resource and params.resource != server and not params.resource.startswith(server + "/"):
+            raise AuthorizeError(
+                error="invalid_request", error_description="Cette ressource n'est pas servie par ce relais."
+            )
+        self._purge_expired()
+        # L'etat du client n'est jamais affiche ni utilise comme cle : il lui est
+        # seulement rendu a la fin. La page ne voit que notre identifiant.
+        request_id = secrets.token_urlsafe(24)
+        self.state_mapping[request_id] = {
+            "client_state": params.state,
+            "client_name": client.client_name or "Client sans nom",
             "redirect_uri": str(params.redirect_uri),
             "code_challenge": params.code_challenge,
-            "redirect_uri_provided_explicitly": str(params.redirect_uri_provided_explicitly),
+            "redirect_uri_provided_explicitly": params.redirect_uri_provided_explicitly,
             "client_id": client.client_id,
             "resource": params.resource,  # RFC 8707
+            "expires_at": time.time() + LOGIN_REQUEST_TTL_SECONDS,
         }
-        return f"{self.auth_callback_url}?state={state}&client_id={client.client_id}"
+        return f"{self.auth_callback_url}?state={request_id}"
 
-    async def get_login_page(self, state: str) -> HTMLResponse:
-        if not state:
-            raise HTTPException(400, "Missing state parameter")
-        html = f"""
+    def _login_request(self, request_id: str) -> dict[str, Any]:
+        request = self.state_mapping.get(request_id)
+        if not request or request["expires_at"] < time.time():
+            self.state_mapping.pop(request_id, None)
+            raise HTTPException(400, "Demande de connexion inconnue ou expiree")
+        return request
+
+    async def get_login_page(self, request_id: str) -> HTMLResponse:
+        login_request = self._login_request(request_id)
+        target = urlsplit(login_request["redirect_uri"])
+        client_name = html.escape(login_request["client_name"][:80])
+        target_host = html.escape(target.hostname or "")
+        page = f"""
         <!DOCTYPE html>
         <html>
         <head>
@@ -154,9 +260,11 @@ class SingleUserOAuthProvider(OAuthAuthorizationServerProvider[AuthorizationCode
             </div>
             <h2>MCP Phone Use</h2>
             <p class="subtitle">Connexion au relais — un seul compte autorise</p>
-            <p class="hint">Identifiant et mot de passe = <code>DEVICE_AGENT_USERNAME</code> / <code>DEVICE_AGENT_PASSWORD</code><br>definis dans le <code>.env</code> de ce relais.</p>
+            <p class="hint">« {client_name} » demande a voir et piloter ton telephone.<br>
+            L'acces sera remis a <code>{target_host}</code>.<br>
+            Si tu n'as rien demande, ferme cette page.</p>
             <form action="{self.server_url.rstrip('/')}/login/callback" method="post">
-                <input type="hidden" name="state" value="{state}">
+                <input type="hidden" name="state" value="{html.escape(request_id)}">
                 <div class="form-group">
                     <label>Identifiant</label>
                     <input type="text" name="username" required autofocus>
@@ -171,8 +279,19 @@ class SingleUserOAuthProvider(OAuthAuthorizationServerProvider[AuthorizationCode
         </html>
         """
         return HTMLResponse(
-            content=html,
-            headers={"Strict-Transport-Security": "max-age=31536000; includeSubDomains"},
+            content=page,
+            headers={
+                "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+                "Content-Security-Policy": (
+                    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; "
+                    # L'adresse de retour est contrainte a la liste autorisee ; les
+                    # navigateurs appliquent form-action aussi a la redirection finale.
+                    f"form-action 'self' {target.scheme}://{target.netloc}; frame-ancestors 'none'"
+                ),
+                "Cache-Control": "no-store",
+                "Referrer-Policy": "no-referrer",
+                "X-Content-Type-Options": "nosniff",
+            },
         )
 
     async def handle_login_callback(self, request: Request) -> Response:
@@ -186,37 +305,29 @@ class SingleUserOAuthProvider(OAuthAuthorizationServerProvider[AuthorizationCode
         return RedirectResponse(url=redirect_uri, status_code=302)
 
     async def _handle_credentials(self, username: str, password: str, state: str) -> str:
-        state_data = self.state_mapping.get(state)
-        if not state_data:
-            raise HTTPException(400, "Invalid state parameter")
+        state_data = self._login_request(state)
 
-        # Comparaison a temps constant pour eviter le timing attack sur le mot de passe
-        if not (
-            secrets.compare_digest(username, self.settings.username)
-            and secrets.compare_digest(password, self.settings.password)
-        ):
+        # Les deux comparaisons sont toujours faites, a temps constant.
+        valid_username = _same_text(username, self.settings.username)
+        valid_password = _same_text(password, self.settings.password)
+        if not (valid_username and valid_password):
             raise HTTPException(401, "Invalid credentials")
 
         redirect_uri = state_data["redirect_uri"]
-        code_challenge = state_data["code_challenge"]
-        redirect_uri_provided_explicitly = state_data["redirect_uri_provided_explicitly"] == "True"
-        client_id = state_data["client_id"]
-        resource = state_data.get("resource")
-
         new_code = f"dvc_{secrets.token_hex(16)}"
         self.auth_codes[new_code] = AuthorizationCode(
             code=new_code,
-            client_id=client_id,
+            client_id=state_data["client_id"],
             redirect_uri=AnyHttpUrl(redirect_uri),
-            redirect_uri_provided_explicitly=redirect_uri_provided_explicitly,
+            redirect_uri_provided_explicitly=state_data["redirect_uri_provided_explicitly"],
             expires_at=time.time() + AUTH_CODE_TTL_SECONDS,
             scopes=[self.settings.mcp_scope],
-            code_challenge=code_challenge,
-            resource=resource,
+            code_challenge=state_data["code_challenge"],
+            resource=state_data["resource"],
             subject=username,
         )
         del self.state_mapping[state]
-        return construct_redirect_uri(redirect_uri, code=new_code, state=state)
+        return construct_redirect_uri(redirect_uri, code=new_code, state=state_data["client_state"])
 
     async def load_authorization_code(
         self, client: OAuthClientInformationFull, authorization_code: str
@@ -231,31 +342,10 @@ class SingleUserOAuthProvider(OAuthAuthorizationServerProvider[AuthorizationCode
         if not client.client_id:
             raise ValueError("No client_id provided")
 
-        token = f"dvc_{secrets.token_hex(32)}"
-        self.tokens[token] = AccessToken(
-            token=token,
-            client_id=client.client_id,
-            scopes=authorization_code.scopes,
-            expires_at=int(time.time()) + ACCESS_TOKEN_TTL_SECONDS,
-            resource=authorization_code.resource,
-            subject=authorization_code.subject,
-        )
-
-        refresh_token = f"dvcr_{secrets.token_hex(32)}"
-        self.refresh_tokens[refresh_token] = RefreshToken(
-            token=refresh_token,
-            client_id=client.client_id,
-            scopes=authorization_code.scopes,
-            expires_at=int(time.time()) + REFRESH_TOKEN_TTL_SECONDS,
-        )
-
         del self.auth_codes[authorization_code.code]
-        return OAuthToken(
-            access_token=token,
-            token_type="Bearer",
-            expires_in=ACCESS_TOKEN_TTL_SECONDS,
-            scope=" ".join(authorization_code.scopes),
-            refresh_token=refresh_token,
+        return self._issue_tokens(
+            client.client_id, authorization_code.scopes, authorization_code.resource,
+            authorization_code.subject, family=secrets.token_hex(16),
         )
 
     async def load_access_token(self, token: str) -> AccessToken | None:
@@ -268,6 +358,10 @@ class SingleUserOAuthProvider(OAuthAuthorizationServerProvider[AuthorizationCode
         return access_token
 
     async def load_refresh_token(self, client: OAuthClientInformationFull, refresh_token: str) -> RefreshToken | None:
+        if refresh_token in self.spent_refresh_tokens:
+            # Deja echange : soit vole, soit rejoue. On ne sait pas qui est legitime.
+            self._revoke_family(refresh_token)
+            return None
         token = self.refresh_tokens.get(refresh_token)
         if not token:
             return None
@@ -282,40 +376,17 @@ class SingleUserOAuthProvider(OAuthAuthorizationServerProvider[AuthorizationCode
         """Echange un refresh token contre un nouvel access token, avec rotation.
 
         Rotation : l'ancien refresh token est invalide des l'usage, un nouveau est
-        emis. Detecte un refresh token vole/rejoue (le voleur et le legitime ne
-        peuvent pas tous les deux reussir un refresh avec le meme token).
+        emis. Un jeton rejoue coupe toute la famille (voir load_refresh_token).
         """
         if refresh_token.token not in self.refresh_tokens:
             raise ValueError("Invalid or already-used refresh token")
 
-        effective_scopes = scopes or refresh_token.scopes
-
-        new_access = f"dvc_{secrets.token_hex(32)}"
-        self.tokens[new_access] = AccessToken(
-            token=new_access,
-            client_id=refresh_token.client_id,
-            scopes=effective_scopes,
-            expires_at=int(time.time()) + ACCESS_TOKEN_TTL_SECONDS,
-            resource=None,
-            subject=None,
+        spent = self.refresh_tokens.pop(refresh_token.token)
+        self.spent_refresh_tokens[spent.token] = float(spent.expires_at or 0)
+        return self._issue_tokens(
+            spent.client_id, scopes or spent.scopes, spent.resource, spent.subject,
+            family=self.families[spent.token],
         )
 
-        new_refresh = f"dvcr_{secrets.token_hex(32)}"
-        self.refresh_tokens[new_refresh] = RefreshToken(
-            token=new_refresh,
-            client_id=refresh_token.client_id,
-            scopes=effective_scopes,
-            expires_at=int(time.time()) + REFRESH_TOKEN_TTL_SECONDS,
-        )
-        del self.refresh_tokens[refresh_token.token]
-
-        return OAuthToken(
-            access_token=new_access,
-            token_type="Bearer",
-            expires_in=ACCESS_TOKEN_TTL_SECONDS,
-            scope=" ".join(effective_scopes),
-            refresh_token=new_refresh,
-        )
-
-    async def revoke_token(self, token: str, token_type_hint: str | None = None) -> None:  # type: ignore[override]
-        self.tokens.pop(token, None)
+    async def revoke_token(self, token: AccessToken | RefreshToken) -> None:
+        self._revoke_family(token.token)

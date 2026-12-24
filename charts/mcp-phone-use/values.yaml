@@ -21,6 +21,8 @@ app:
   # Hostname public (surchargé par Onyxia, cf. values.schema.json).
   host: ""
   port: 8000
+  # Services autorises a recevoir un acces apres connexion (localhost toujours admis).
+  redirectHosts: "claude.ai,claude.com"
 
 # --- Connexion au relais (page de login OAuth) ---------------------------------
 auth:
@@ -68,7 +70,7 @@ ingress:
   className: onyxia
   annotations:
     nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
-    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
 
 # --- Probes (/healthz est public) -----------------------------------------------

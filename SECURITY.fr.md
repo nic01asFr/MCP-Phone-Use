@@ -12,6 +12,16 @@ Ce document décrit honnêtement le modèle de sécurité de MCP Phone Use — c
 
 **Après l'enrôlement, aucun secret partagé n'est jamais retransmis.** Le serveur ne connaît que la clé *publique* de l'appareil ; chaque connexion prouve la possession de la clé privée (stockée dans l'Android Keystore, non exportable) en signant un nonce à usage unique.
 
+**Chaque échange du téléphone est authentifié.** Lire les commandes et rendre un résultat exigent la session ouverte par la clé du téléphone. Elle dure 30 minutes au plus et seul un appui sur « Connecter », sur le téléphone, en ouvre une autre. Le bouton « Couper » de la notification l'arrête aussitôt.
+
+**Une commande ne part jamais en retard** : elle disparaît avec l'attente de l'outil qui l'a émise, ou à la fin de la session.
+
+**Des écrans protégés sur le téléphone** : ni lecture, ni image, ni geste quand une banque, une messagerie, un gestionnaire de mots de passe, les réglages ou l'app elle-même est visible. Le blocage est fait par l'app Android, donc il tient même si le relais est compromis. Les champs de mot de passe sont masqués et ne peuvent pas être remplis à distance.
+
+**Connexion explicite** : la page nomme le client et le service qui recevra l'accès ; seuls les services de `DEVICE_AGENT_REDIRECT_HOSTS` sont admis. Un jeton de renouvellement rejoué coupe tous les accès issus de la même connexion.
+
+**Un journal sans contenu** : l'action, le client et l'issue, jamais le texte saisi ni l'écran.
+
 **Comparaisons sensibles à temps constant** (mot de passe) — pas de fuite d'information par mesure de temps de réponse.
 
 ## Ce qui a été testé activement, pas juste supposé
@@ -26,7 +36,10 @@ Ce document décrit honnêtement le modèle de sécurité de MCP Phone Use — c
 
 - **Conception mono-utilisateur** : un seul compte, pas d'authentification à plusieurs facteurs. Adapté à un usage personnel auto-hébergé, pas à un service partagé entre plusieurs personnes en l'état.
 - **Pas de persistance** : l'état (appareils enrôlés, sessions) vit en mémoire — un redémarrage du relais efface tout. Contrepartie : c'est aussi, de fait, un mécanisme de révocation totale en cas de doute.
-- **Un nouvel appareil enrôlé remplace silencieusement l'ancien**, sans notification ni journal dédié pour l'instant.
+- **Un nouvel appareil enrôlé remplace l'ancien** : la clé et la session de l'ancien sont retirées, et le relais l'écrit dans son journal. Aucune notification n'est envoyée.
+- **La liste des écrans protégés n'est pas exhaustive** : elle repose sur des noms d'apps. Une banque inconnue, ou un message affiché en notification par-dessus une app ordinaire, reste visible.
+- **Un site web ouvert dans le navigateur n'est pas protégé**, même celui d'une banque.
+- **Le relais voit ce qui transite** : chiffré en HTTPS sur le réseau, pas de bout en bout. Rien n'est écrit sur disque.
 - **Signature de l'app** : les APK distribuées le sont en signature de débogage. Une signature de production reste à la charge de qui déploie sa propre instance (voir `CONTRIBUTING.md`).
 
 ## Signaler une vulnérabilité

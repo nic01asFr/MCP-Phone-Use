@@ -1,4 +1,4 @@
-mcp>=1.28,<2
+mcp>=1.30,<2
 uvicorn>=0.30
 starlette>=0.37
 pydantic-settings>=2.0
