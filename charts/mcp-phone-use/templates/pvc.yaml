@@ -1,0 +1,15 @@
+{{- if .Values.persistence.enabled }}
+# Appairage du téléphone (identifiant et clé publique). Supprimé avec le service.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "mcp-phone-use.fullname" . }}
+  labels:
+    {{- include "mcp-phone-use.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.persistence.size }}
+{{- end }}

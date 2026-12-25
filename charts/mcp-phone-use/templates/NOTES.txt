@@ -28,8 +28,8 @@ Secrets du namespace lit aussi le mot de passe qu'elles affichent.
 - Santé du service : [ouvrir]({{ $base }}/healthz)
 
 Le serveur est un Deployment Kubernetes : redémarrage automatique, jamais
-auto-suspendu. Attention, il garde son état (téléphones appairés, sessions) **en
-mémoire** : un redémarrage l'efface, il faut alors rappairer le téléphone.
+auto-suspendu. Un redémarrage ferme les sessions : reconnectez votre assistant, puis
+{{ if .Values.persistence.enabled }}appuyez sur « Connecter » dans l'app (le téléphone reste appairé).{{ else }}rappairez le téléphone avec un nouveau code.{{ end }}
 
 ### 1. Brancher votre assistant (connecteur MCP)
 
@@ -91,8 +91,8 @@ Pour arrêter : Mes services → supprimer, ou
 - Service health: [open]({{ $base }}/healthz)
 
 The server is a Kubernetes Deployment: it restarts automatically and is never
-auto-suspended. Note that it keeps its state (paired phones, sessions) **in
-memory**: a restart wipes it, and the phone must then be paired again.
+auto-suspended. A restart closes the sessions: reconnect your assistant, then
+{{ if .Values.persistence.enabled }}tap to connect in the app (the phone stays paired).{{ else }}pair the phone again with a new code.{{ end }}
 
 ### 1. Connect your assistant (MCP connector)
 

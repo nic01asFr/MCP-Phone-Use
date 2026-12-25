@@ -291,6 +291,7 @@ class MainActivity : AppCompatActivity() {
             enrollButton.text = "Enrôlement..."
             try {
                 withContext(Dispatchers.IO) {
+                    keyManager.ensureKeyPair()
                     relayClient().enroll(code, keyManager.deviceId, keyManager.publicKeyDerBase64())
                 }
                 prefs.edit().putBoolean("enrolled", true).apply()
@@ -352,6 +353,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Supprimer cet appareil ?")
             .setMessage("Un nouveau code d'appairage sera necessaire pour reconnecter cet appareil.")
             .setPositiveButton("Supprimer") { _, _ ->
+                keyManager.deleteKeyPair()
                 prefs.edit()
                     .remove("session_token")
                     .putBoolean("enrolled", false)

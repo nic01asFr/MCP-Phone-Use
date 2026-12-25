@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import time
+from pathlib import Path
 
 from pydantic import AnyHttpUrl
 from starlette.exceptions import HTTPException
@@ -102,7 +103,10 @@ TRUST_PROXY = os.environ.get("DEVICE_AGENT_TRUST_PROXY", "") == "1"
 
 auth_settings = DeviceAgentAuthSettings()
 
-device_registry = DeviceRegistry()
+# Fichier facultatif : sans lui, un redemarrage oblige a rappairer le telephone.
+STATE_FILE = os.environ.get("DEVICE_AGENT_STATE_FILE", "")
+
+device_registry = DeviceRegistry(Path(STATE_FILE) if STATE_FILE else None)
 command_bus = CommandBus()
 # Un compteur par porte : reussir l'une n'efface pas les echecs d'une autre.
 login_limiter = RateLimiter(max_attempts=5, window_seconds=900)
@@ -211,7 +215,11 @@ async def device_enroll(request: Request) -> Response:
     public_key = body.get("public_key_der_b64")
     if not (code and device_id and public_key):
         return JSONResponse({"error": "champs manquants"}, status_code=400)
-    ok = device_registry.complete_enrollment(code, device_id, public_key)
+    try:
+        ok = device_registry.complete_enrollment(code, device_id, public_key)
+    except OSError:
+        logger.exception("Ancien appairage impossible a effacer, nouvel appairage refuse")
+        return JSONResponse({"error": "enregistrement impossible sur le relais"}, status_code=500)
     if not ok:
         enroll_limiter.record_failure(ip)
         return JSONResponse({"error": "code invalide, expire, ou cle publique invalide"}, status_code=400)
@@ -291,7 +299,14 @@ async def device_revoke(request: Request) -> Response:
     token = body.get("session_token")
     revoked = False
     if token:
-        revoked = device_registry.revoke(token)
+        try:
+            revoked = device_registry.revoke(token)
+        except OSError:
+            command_bus.clear()
+            logger.exception("Appareil retire, mais son appairage reste sur le disque")
+            return JSONResponse(
+                {"error": "appareil retire, mais il reviendrait au redemarrage du relais"}, status_code=500
+            )
     if revoked:
         command_bus.clear()
     return JSONResponse({"ok": True, "revoked": revoked})

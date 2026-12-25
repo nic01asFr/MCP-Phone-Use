@@ -50,6 +50,11 @@ class DeviceKeyManager(private val prefs: android.content.SharedPreferences) {
         generator.generateKeyPair()
     }
 
+    /** Detruit la cle : l'appairage devient inutilisable, meme si le relais n'a pas pu l'oublier. */
+    fun deleteKeyPair() {
+        keyStore.deleteEntry(KEYSTORE_ALIAS)
+    }
+
     /** Cle publique DER, encodee en base64 — c'est tout ce qui est envoye au serveur. */
     fun publicKeyDerBase64(): String {
         val cert = keyStore.getCertificate(KEYSTORE_ALIAS)

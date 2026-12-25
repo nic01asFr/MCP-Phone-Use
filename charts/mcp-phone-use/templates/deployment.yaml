@@ -6,7 +6,7 @@ metadata:
     {{- include "mcp-phone-use.labels" . | nindent 4 }}
 spec:
   replicas: {{ if .Values.global.suspend }}0{{ else }}{{ .Values.replicaCount }}{{ end }}
-  # État en mémoire : jamais deux pods en parallèle pendant une mise à jour.
+  # Sessions en mémoire et volume à un seul lecteur : jamais deux pods en parallèle pendant une mise à jour.
   strategy:
     type: Recreate
   selector:
@@ -46,6 +46,10 @@ spec:
             {{- end }}
             - name: DEVICE_AGENT_REDIRECT_HOSTS
               value: {{ .Values.app.redirectHosts | quote }}
+            {{- if .Values.persistence.enabled }}
+            - name: DEVICE_AGENT_STATE_FILE
+              value: /data/appareil.json
+            {{- end }}
             - name: DEVICE_AGENT_USERNAME
               valueFrom:
                 secretKeyRef:
@@ -56,6 +60,11 @@ spec:
                 secretKeyRef:
                   name: {{ include "mcp-phone-use.fullname" . }}
                   key: DEVICE_AGENT_PASSWORD
+          {{- if .Values.persistence.enabled }}
+          volumeMounts:
+            - name: etat
+              mountPath: /data
+          {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           {{- if .Values.probes.readiness.enabled }}
@@ -78,3 +87,9 @@ spec:
             timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
             failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
           {{- end }}
+      {{- if .Values.persistence.enabled }}
+      volumes:
+        - name: etat
+          persistentVolumeClaim:
+            claimName: {{ include "mcp-phone-use.fullname" . }}
+      {{- end }}

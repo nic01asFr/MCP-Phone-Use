@@ -5,7 +5,7 @@
 - Python 3.11+
 - A **public HTTPS URL** pointing to this process — required: OAuth demands HTTPS, and the phone needs to reach the relay from any network (4G included). In practice: a reverse proxy (Caddy, nginx, Traefik...) in front of the Python process, with a valid certificate (Let's Encrypt or equivalent).
 - The process needs to stay **continuously alive** — this isn't a script you run occasionally. Plan for a systemd-managed service, a container with a restart policy, or your platform's equivalent.
-- **No persistence currently**: the device registry and sessions live in memory — restarting the process wipes everything, requiring re-enrollment. Known backlog item, see `docs/architecture.md`.
+- **Pairing is kept when `DEVICE_AGENT_STATE_FILE` is set** (path of a file on a durable volume). Without it, a restart requires pairing the phone again. Either way a restart closes the sessions: the assistant and the phone reconnect.
 
 ## Running locally (dev / test)
 

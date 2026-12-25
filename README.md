@@ -72,7 +72,7 @@ The app is distributed outside the Play Store, which by default triggers Android
 
 Complete groundwork, validated under real conditions: OAuth 2.1/PKCE, double lock, challenge-response, rate-limiting, wake lock (keeps the screen from turning off during an active capture), built-in crash reporter (`Thread.UncaughtExceptionHandler` + `ApplicationExitInfo`, no ADB needed).
 
-Remaining backlog: persistence of the device registry on the relay side (currently in-memory, lost on every process restart).
+The phone's pairing can survive a relay restart (`DEVICE_AGENT_STATE_FILE`, on by default in the chart).
 
 ## License
 

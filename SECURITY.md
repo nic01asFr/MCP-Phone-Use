@@ -33,11 +33,11 @@ This document honestly describes MCP Phone Use's security model — what's teste
 ## Known, accepted limitations
 
 - **Single-user design**: one account, no multi-factor authentication. Suited to a personal, self-hosted use, not to a service shared between several people as-is.
-- **No persistence**: state (enrolled devices, sessions) lives in memory — restarting the relay wipes everything. Trade-off: this also acts, de facto, as a full revocation mechanism in case of doubt.
+- **Only the pairing is kept on disk**, when `DEVICE_AGENT_STATE_FILE` is set: the phone's identifier and public key. Whoever can write this file can have another phone accepted. Sessions, tokens and codes stay in memory: a restart wipes them. Full revocation in case of doubt: delete this file, then restart the relay.
 - **A newly enrolled device replaces the previous one**: the old key and session are removed, and the relay logs it. No notification is sent.
 - **The list of protected screens is not exhaustive**: it relies on app names. An unknown bank remains visible. A heads-up message blocks the screen while it is shown, provided Android reports it as a system window.
 - **A website opened in the browser is not protected**, even a bank's.
-- **The relay sees what passes through it**: encrypted with HTTPS on the network, not end to end. Nothing is written to disk.
+- **The relay sees what passes through it**: encrypted with HTTPS on the network, not end to end. No screen content or command is written to disk.
 - **App signing**: distributed APKs are debug-signed. A production signature is the responsibility of whoever deploys their own instance (see `CONTRIBUTING.md`).
 
 ## Reporting a vulnerability

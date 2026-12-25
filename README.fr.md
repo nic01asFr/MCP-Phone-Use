@@ -72,7 +72,7 @@ L'app est distribuée hors Play Store, ce qui déclenche par défaut le blocage 
 
 Socle complet et validé en conditions réelles : OAuth 2.1/PKCE, double verrou, challenge-response, rate-limiting, wake lock (empêche l'écran de s'éteindre pendant une capture active), rapporteur de crash intégré (`Thread.UncaughtExceptionHandler` + `ApplicationExitInfo`, sans ADB).
 
-Backlog restant : persistance du registre d'appareils côté relais (actuellement en mémoire, perdu à chaque redémarrage du process).
+L'appairage du téléphone peut survivre à un redémarrage du relais (`DEVICE_AGENT_STATE_FILE`, actif par défaut dans le chart).
 
 ## Licence
 

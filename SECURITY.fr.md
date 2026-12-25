@@ -35,11 +35,11 @@ Ce document décrit honnêtement le modèle de sécurité de MCP Phone Use — c
 ## Limites connues, assumées
 
 - **Conception mono-utilisateur** : un seul compte, pas d'authentification à plusieurs facteurs. Adapté à un usage personnel auto-hébergé, pas à un service partagé entre plusieurs personnes en l'état.
-- **Pas de persistance** : l'état (appareils enrôlés, sessions) vit en mémoire — un redémarrage du relais efface tout. Contrepartie : c'est aussi, de fait, un mécanisme de révocation totale en cas de doute.
+- **Seul l'appairage est gardé sur disque**, si `DEVICE_AGENT_STATE_FILE` est défini : l'identifiant et la clé publique du téléphone. Qui peut écrire ce fichier peut faire accepter un autre téléphone. Sessions, jetons et codes restent en mémoire : un redémarrage les efface. Révocation totale en cas de doute : supprimer ce fichier, puis redémarrer le relais.
 - **Un nouvel appareil enrôlé remplace l'ancien** : la clé et la session de l'ancien sont retirées, et le relais l'écrit dans son journal. Aucune notification n'est envoyée.
 - **La liste des écrans protégés n'est pas exhaustive** : elle repose sur des noms d'apps. Une banque inconnue, reste visible. Un message en incrustation bloque l'écran pendant qu'il s'affiche, si Android le signale comme fenêtre du système.
 - **Un site web ouvert dans le navigateur n'est pas protégé**, même celui d'une banque.
-- **Le relais voit ce qui transite** : chiffré en HTTPS sur le réseau, pas de bout en bout. Rien n'est écrit sur disque.
+- **Le relais voit ce qui transite** : chiffré en HTTPS sur le réseau, pas de bout en bout. Aucun contenu d'écran ni aucune commande n'est écrit sur disque.
 - **Signature de l'app** : les APK distribuées le sont en signature de débogage. Une signature de production reste à la charge de qui déploie sa propre instance (voir `CONTRIBUTING.md`).
 
 ## Signaler une vulnérabilité

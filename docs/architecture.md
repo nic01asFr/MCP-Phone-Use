@@ -76,4 +76,4 @@ Hardening added along the way, beyond the initial plan:
 - `canary` build channel (distinct app identifier) to test a risky version without ever touching the installed stable version
 
 Still open:
-- [ ] Persistence of the device registry on the relay side (currently in-memory — lost on every process restart, requiring re-enrollment)
+- [x] Persistence of the pairing on the relay side (identifier and public key only; sessions stay in memory)

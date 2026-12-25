@@ -5,7 +5,7 @@
 - Python 3.11+
 - Une URL **HTTPS publique** pointant vers ce process — obligatoire : OAuth exige HTTPS, et le téléphone doit pouvoir joindre le relais depuis n'importe quel réseau (4G comprise). En pratique : un reverse-proxy (Caddy, nginx, Traefik...) devant le process Python, avec un certificat valide (Let's Encrypt ou équivalent).
 - Le process doit rester **vivant en continu** — ce n'est pas un script qu'on lance ponctuellement. Prévoir un service géré par systemd, un conteneur avec restart policy, ou l'équivalent de votre plateforme.
-- **Aucune persistance actuellement** : le registre d'appareils et les sessions vivent en mémoire — un redémarrage du process efface tout, ré-enrôlement nécessaire. Backlog connu, voir `docs/architecture.md`.
+- **Appairage conservé si `DEVICE_AGENT_STATE_FILE` est défini** (chemin d'un fichier sur un volume durable). Sans lui, un redémarrage oblige à rappairer le téléphone. Dans les deux cas, un redémarrage ferme les sessions : l'assistant et le téléphone se reconnectent.
 
 ## Lancer en local (dev / test)
 

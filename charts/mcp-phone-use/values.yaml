@@ -1,6 +1,6 @@
 # Valeurs par défaut du chart mcp-phone-use (Onyxia SSPCloud, self-hosted par-user).
-# Le relais garde son état (téléphones appairés, sessions) EN MÉMOIRE : pas de PVC,
-# et une seule réplique. Aucun secret n'est commité ici : le mot de passe naît dans
+# Le relais garde ses sessions EN MÉMOIRE : une seule réplique. L'appairage du
+# téléphone est gardé sur un petit volume (voir persistence). Aucun secret n'est commité ici : le mot de passe naît dans
 # le namespace du user.
 
 # --- Image ---------------------------------------------------------------------
@@ -52,7 +52,14 @@ resources:
     cpu: 500m
     memory: 512Mi
 
-# --- Répliques (état en mémoire : garder 1) -------------------------------------
+# --- Conservation de l'appairage ------------------------------------------------
+# Garde l'identifiant et la clé PUBLIQUE du téléphone : un redémarrage n'oblige plus
+# à le rappairer. Ni session, ni jeton, ni mot de passe n'y sont écrits.
+persistence:
+  enabled: true
+  size: 1Gi
+
+# --- Répliques (sessions en mémoire : garder 1) ---------------------------------
 replicaCount: 1
 
 # Pause Onyxia : 0 réplique. Le bouton « Suspendre » de Mes services.

@@ -76,4 +76,4 @@ Durcissements ajoutés en cours de route, au-delà du plan initial :
 - Canal de build `canary` (identifiant d'app distinct) pour tester une version à risque sans jamais toucher à la version stable installée
 
 Reste ouvert :
-- [ ] Persistance du registre d'appareils côté relais (actuellement en mémoire — perdu à chaque redémarrage du process, oblige à ré-enrôler)
+- [x] Persistance de l'appairage côté relais (identifiant et clé publique seulement ; les sessions restent en mémoire)

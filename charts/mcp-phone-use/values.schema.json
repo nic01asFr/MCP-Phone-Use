@@ -139,6 +139,22 @@
         }
       }
     },
+    "persistence": {
+      "type": "object",
+      "title": "Conservation de l'appairage",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "title": "Garder le téléphone appairé après un redémarrage",
+          "default": true
+        },
+        "size": {
+          "type": "string",
+          "title": "Taille du volume",
+          "default": "1Gi"
+        }
+      }
+    },
     "resources": {
       "type": "object",
       "title": "Ressources",
