@@ -8,7 +8,7 @@ type: application
 # Version du chart (incrémentée à chaque changement de packaging).
 version: 0.1.2
 # Version applicative embarquée dans l'image GHCR.
-appVersion: "0.2.0"
+appVersion: "0.2.1"
 icon: https://raw.githubusercontent.com/nic01asFr/MCP-Phone-Use/main/relais/static_icon.svg
 keywords:
   - mcp
